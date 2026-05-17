@@ -70,7 +70,8 @@ class App:
                                        font=ctk.CTkFont(family=FONT, size=12),
                                        height=32, width=60, corner_radius=0,
                                        command=self._toggle_tool_menu)
-        self._btn_tool.pack(side=tk.LEFT)
+        # Hidden until a map is loaded
+        self._btn_tool.pack_forget()
 
         self.root.bind('<Control-o>', lambda e: self.open_file())
         self.root.bind('<Control-q>', lambda e: self.root.quit())
@@ -176,6 +177,8 @@ class App:
                     tag_persistence[tid] = p
 
             self.canvas_widget.render(graph, house_hex_map, tag_persistence)
+
+            self._btn_tool.pack(side=tk.LEFT)
 
             self.root.title(f"RA2/YR 任务流程图 - {os.path.basename(filepath)}  "
                             f"({len(graph.nodes)}个触发器, {len(graph.edges)}条连线)")

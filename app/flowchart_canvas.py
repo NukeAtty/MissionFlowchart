@@ -31,8 +31,8 @@ TEXT_LIGHT = '#FFFFFF'
 FONT_FAMILY = 'HarmonyOS Sans SC'
 
 NODE_W = 190
-NODE_H = 104
-BANNER_H = 16
+NODE_H = 108
+BANNER_H = 24
 
 
 class FlowchartCanvas:
@@ -108,37 +108,55 @@ class FlowchartCanvas:
         self.canvas.create_rectangle(x, y, x + w, y + BANNER_H,
                                      fill=accent, outline='', width=0)
 
+        # Status icon
         if trigger.disabled:
-            self.canvas.create_text(x + 12, y + 8, text='\u274e',
-                                    font=(FONT_FAMILY, 9), fill='#FFFFFF')
+            self.canvas.create_text(x + 12, y + BANNER_H / 2,
+                                    text='\u274e', font=(FONT_FAMILY, 10),
+                                    fill='#FFFFFF', anchor=tk.W)
+
+        # Difficulty: Easy | Medium | Hard (white if on, gray if off)
+        diff_parts = []
+        for label, val in [('Easy', trigger.easy), ('Medium', trigger.normal), ('Hard', trigger.hard)]:
+            color = '#FFFFFF' if val == '1' else '#777777'
+            diff_parts.append((label, color))
+
+        start_x = x + 36
+        sep_color = '#555555'
+        for idx, (label, clr) in enumerate(diff_parts):
+            if idx > 0:
+                t_sep = self.canvas.create_text(start_x, y + BANNER_H / 2,
+                                                text='|', font=(FONT_FAMILY, 8),
+                                                fill=sep_color, anchor=tk.W)
+                start_x += (self.canvas.bbox(t_sep)[2] - self.canvas.bbox(t_sep)[0]) + 6
+            t = self.canvas.create_text(start_x, y + BANNER_H / 2,
+                                        text=label, font=(FONT_FAMILY, 8, 'bold'),
+                                        fill=clr, anchor=tk.W)
+            start_x += (self.canvas.bbox(t)[2] - self.canvas.bbox(t)[0]) + 6
 
         # Name (up to 2 lines)
         name = trigger.name if trigger.name else f"#{trigger.id}"
-        self.canvas.create_text(x + w/2, y + BANNER_H + 10, text=name,
+        self.canvas.create_text(x + w/2, y + BANNER_H + 8, text=name,
                                 font=(FONT_FAMILY, 10, 'bold'),
                                 fill=TEXT_LIGHT, width=w - 16, anchor=tk.N)
 
         # ID | House
         house_text = trigger.house if trigger.house != '<none>' else '(无)'
-        self.canvas.create_text(x + w/2, y + BANNER_H + 34,
+        self.canvas.create_text(x + w/2, y + BANNER_H + 32,
                                 text=f"ID:{trigger.id} | {house_text}",
                                 font=(FONT_FAMILY, 8), fill=TEXT_COLOR)
 
         # Events / Actions
         evt_types = ','.join(str(e.event_type) for e in trigger.events) if trigger.events else '-'
         act_types = ','.join(str(a.action_type) for a in trigger.actions) if trigger.actions else '-'
-        self.canvas.create_text(x + w/2, y + BANNER_H + 50,
+        self.canvas.create_text(x + w/2, y + BANNER_H + 48,
                                 text=f"E:{evt_types}    A:{act_types}",
                                 font=(FONT_FAMILY, 8), fill=TEXT_COLOR)
 
-        # Difficulty / Persistence
-        diff = (f"{'√' if trigger.easy=='1' else '-'}"
-                f"{'√' if trigger.normal=='1' else '-'}"
-                f"{'√' if trigger.hard=='1' else '-'}")
-        tag = '重' if trigger.persistence == '1' else ''
-        self.canvas.create_text(x + w/2, y + BANNER_H + 66,
-                                text=f"{tag}    {diff}",
-                                font=(FONT_FAMILY, 7), fill=TEXT_COLOR)
+        # Persistence
+        if trigger.persistence == '1':
+            self.canvas.create_text(x + w/2, y + BANNER_H + 66,
+                                    text='持久', font=(FONT_FAMILY, 7, 'bold'),
+                                    fill='#FFD54F')
 
     def _draw_edge(self, edge):
         from_node = self.graph.nodes.get(edge.from_id)

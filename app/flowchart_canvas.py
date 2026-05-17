@@ -73,6 +73,8 @@ class FlowchartCanvas:
         self._images: list = []  # keep PhotoImage references alive
         self._press_x = 0
         self._press_y = 0
+        self._popup_active = False
+        self._popup_rect = (0, 0, 0, 0)
 
         self.canvas.bind('<ButtonPress-1>', self._on_press)
         self.canvas.bind('<B1-Motion>', self._on_drag)
@@ -243,16 +245,23 @@ class FlowchartCanvas:
     # ── interaction ────────────────────────────────────────────
 
     def _on_press(self, event):
+        if self._popup_active:
+            return
         self._press_x = event.x
         self._press_y = event.y
         self.canvas.scan_mark(event.x, event.y)
         self.canvas.configure(cursor='fleur')
 
     def _on_drag(self, event):
+        if self._popup_active:
+            return
         self.canvas.scan_dragto(event.x, event.y, gain=1)
 
     def _on_release(self, event):
         self.canvas.configure(cursor='hand2')
+        if self._popup_active:
+            self._on_popup_click(event)
+            return
         dx = abs(event.x - self._press_x)
         dy = abs(event.y - self._press_y)
         if dx < 5 and dy < 5:
@@ -295,6 +304,9 @@ class FlowchartCanvas:
         self.canvas.create_rectangle(px, py, px + pw, py + ph,
                                      fill='#252525', outline=border_color, width=3,
                                      tags=('popup',))
+
+        self._popup_active = True
+        self._popup_rect = (px, py, px + pw, py + ph)
 
         # Header
         self.canvas.create_text(px + 16, py + 18, text=trigger.name,
@@ -363,15 +375,19 @@ class FlowchartCanvas:
                                     anchor=tk.W, tags=('popup',))
 
         # Close hint
-        self.canvas.create_text(px + pw / 2, py + ph - 14, text='点击任意位置关闭',
+        self.canvas.create_text(px + pw / 2, py + ph - 14, text='点击弹窗外关闭',
                                 font=(FONT_FAMILY, 7), fill='#555555',
                                 anchor=tk.CENTER, tags=('popup',))
 
-        # Click anywhere to dismiss
-        self.canvas.tag_bind('popup', '<ButtonPress-1>', self._dismiss_popup)
-
     def _dismiss_popup(self, event=None):
+        self._popup_active = False
         self.canvas.delete('popup')
+
+    def _on_popup_click(self, event):
+        x1, y1, x2, y2 = self._popup_rect
+        if x1 <= event.x <= x2 and y1 <= event.y <= y2:
+            return
+        self._dismiss_popup()
 
     def _on_mousewheel(self, event):
         delta = int(-1 * (event.delta / 120)) * 3

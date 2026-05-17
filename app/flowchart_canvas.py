@@ -117,7 +117,7 @@ class FlowchartCanvas:
         base = self._pick_color(trigger)
 
         if trigger.disabled:
-            fill = self._darken(base, 0.55)
+            fill = base
             outline = self._darken(base, 0.4)
             outline_w = 1
         else:

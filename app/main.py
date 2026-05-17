@@ -130,4 +130,19 @@ class App:
 
 
 if __name__ == '__main__':
-    App()
+    try:
+        App()
+    except Exception as e:
+        import traceback
+        import tempfile
+        err = traceback.format_exc()
+        log_path = os.path.join(tempfile.gettempdir(), 'missionflowchart_error.log')
+        with open(log_path, 'w', encoding='utf-8') as f:
+            f.write(err)
+        try:
+            from tkinter import messagebox
+            messagebox.showerror("启动错误", f"{e}\n\n详细日志已写入：{log_path}")
+        except Exception:
+            import subprocess
+            subprocess.run(['notepad', log_path])
+            print(err)

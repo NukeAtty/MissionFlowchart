@@ -38,7 +38,7 @@ class Dropdown(ctk.CTkFrame):
                                     text_color='#CCCCCC',
                                     font=ctk.CTkFont(family=FONT, size=12),
                                     anchor=tk.W, height=30, corner_radius=0)
-                btn.pack(fill=tk.X)
+                btn.pack(fill=tk.X, padx=8, pady=1)
 
 
 class App:

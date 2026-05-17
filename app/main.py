@@ -17,6 +17,9 @@ class App:
         self.root.geometry("1200x800")
         self.root.configure(bg='white')
 
+        self.parser: MapParser | None = None
+        self.graph: Graph | None = None
+
         menubar = tk.Menu(self.root)
         self.root.config(menu=menubar)
 
@@ -25,6 +28,10 @@ class App:
         file_menu.add_command(label="打开 .map 文件...", command=self.open_file, accelerator="Ctrl+O")
         file_menu.add_separator()
         file_menu.add_command(label="退出", command=self.root.quit, accelerator="Ctrl+Q")
+
+        tool_menu = tk.Menu(menubar, tearoff=0)
+        menubar.add_cascade(label="工具", menu=tool_menu)
+        tool_menu.add_command(label="孤岛触发验证", command=self.show_island_triggers)
 
         self.root.bind('<Control-o>', lambda e: self.open_file())
         self.root.bind('<Control-q>', lambda e: self.root.quit())
@@ -48,6 +55,9 @@ class App:
             graph = Graph()
             graph.build(parser)
 
+            self.parser = parser
+            self.graph = graph
+
             layout = LayoutEngine(graph)
             layout.layout()
 
@@ -66,6 +76,59 @@ class App:
 
         except Exception as e:
             messagebox.showerror("错误", f"解析文件失败：\n{e}")
+
+    def show_island_triggers(self):
+        if not self.parser or not self.graph:
+            messagebox.showwarning("提示", "请先打开一个 .map 文件")
+            return
+
+        # Collect targets of all action type 53 edges
+        activated: set[str] = set()
+        for edge in self.graph.edges:
+            activated.add(edge.to_id)
+
+        # Island: DISABLED=1 AND not activated by any edge
+        islands: list[tuple[str, str]] = []
+        for trig_id, t in self.parser.triggers.items():
+            if trig_id not in self.graph.nodes:
+                continue
+            if t.disabled and trig_id not in activated:
+                islands.append((trig_id, t.name))
+
+        # Show in popup window
+        win = tk.Toplevel(self.root)
+        win.title(f"孤岛触发验证 ({len(islands)}个)")
+        win.geometry("520x400")
+        win.configure(bg='white')
+        win.transient(self.root)
+
+        frame = tk.Frame(win, bg='white')
+        frame.pack(fill=tk.BOTH, expand=True, padx=8, pady=8)
+
+        tk.Label(frame, text=f"以下 {len(islands)} 个触发为关闭状态且全程未被激活：",
+                 font=('Microsoft YaHei', 10), bg='white', anchor=tk.W).pack(fill=tk.X)
+
+        list_frame = tk.Frame(frame, bg='white')
+        list_frame.pack(fill=tk.BOTH, expand=True, pady=6)
+
+        scrollbar = tk.Scrollbar(list_frame)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+
+        listbox = tk.Listbox(list_frame, yscrollcommand=scrollbar.set,
+                             font=('Consolas', 10), selectmode=tk.SINGLE)
+        listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.config(command=listbox.yview)
+
+        for trig_id, name in islands:
+            listbox.insert(tk.END, f"{trig_id}  {name}")
+
+        if not islands:
+            listbox.insert(tk.END, "(无)")
+            listbox.config(fg='#999')
+
+        btn = tk.Button(frame, text="关闭", command=win.destroy,
+                        font=('Microsoft YaHei', 9))
+        btn.pack(pady=(4, 0))
 
 
 if __name__ == '__main__':

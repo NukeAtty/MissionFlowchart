@@ -332,7 +332,7 @@ class FlowchartCanvas:
         if trigger.events:
             for e in trigger.events:
                 desc = get_event_desc(e.event_type)
-                line = f"{e.event_type}  {desc}" if desc else str(e.event_type)
+                line = self._format_desc(e.event_type, desc, e.params) if desc else str(e.event_type)
                 line = line[:75] + ('…' if len(line) > 75 else '')
                 self.canvas.create_text(px + 24, ty, text=line,
                                         font=(FONT_FAMILY, 8), fill='#B0B0B0',
@@ -363,7 +363,7 @@ class FlowchartCanvas:
         if trigger.actions:
             for a in trigger.actions:
                 desc = get_action_desc(a.action_type)
-                line = f"{a.action_type}  {desc}" if desc else str(a.action_type)
+                line = self._format_desc(a.action_type, desc, a.params) if desc else str(a.action_type)
                 line = line[:75] + ('…' if len(line) > 75 else '')
                 self.canvas.create_text(px + 24, ty, text=line,
                                         font=(FONT_FAMILY, 8), fill='#B0B0B0',
@@ -378,6 +378,16 @@ class FlowchartCanvas:
         self.canvas.create_text(px + pw / 2, py + ph - 14, text='点击弹窗外关闭',
                                 font=(FONT_FAMILY, 7), fill='#555555',
                                 anchor=tk.CENTER, tags=('popup',))
+
+    def _format_desc(self, type_num: int, desc: str, params: list[str]) -> str:
+        """Replace P1..P7 placeholders with actual param values"""
+        result = f'{type_num}  {desc}'
+        for i, val in enumerate(params):
+            if val and val not in ('0', 'A', 'B'):
+                placeholder = f'P{i + 1}'
+                if placeholder in result:
+                    result = result.replace(placeholder, val)
+        return result
 
     def _dismiss_popup(self, event=None):
         self._popup_active = False

@@ -17,6 +17,29 @@ load_fonts()
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
 
+FONT = 'HarmonyOS Sans SC'
+
+
+class Dropdown(ctk.CTkFrame):
+    def __init__(self, parent, items: list[tuple[str, callable]], on_select: callable):
+        super().__init__(parent, fg_color='#2B2B2B', corner_radius=6,
+                         border_width=1, border_color='#444444')
+        for label, cmd in items:
+            if label == '---':
+                sep = ctk.CTkFrame(self, height=1, fg_color='#444444')
+                sep.pack(fill=tk.X, padx=8, pady=2)
+            else:
+                def handler(c=cmd):
+                    on_select()
+                    if c:
+                        c()
+                btn = ctk.CTkButton(self, text=label, command=handler,
+                                    fg_color='transparent', hover_color='#3A3A3A',
+                                    text_color='#CCCCCC',
+                                    font=ctk.CTkFont(family=FONT, size=12),
+                                    anchor=tk.W, height=30, corner_radius=0)
+                btn.pack(fill=tk.X)
+
 
 class App:
     def __init__(self):
@@ -27,25 +50,95 @@ class App:
         self.parser: MapParser | None = None
         self.graph: Graph | None = None
 
-        menubar = tk.Menu(self.root)
-        self.root.config(menu=menubar)
+        self._active_dropdown: Dropdown | None = None
 
-        file_menu = tk.Menu(menubar, tearoff=0)
-        menubar.add_cascade(label="文件", menu=file_menu)
-        file_menu.add_command(label="打开 .map 文件...", command=self.open_file, accelerator="Ctrl+O")
-        file_menu.add_separator()
-        file_menu.add_command(label="退出", command=self.root.quit, accelerator="Ctrl+Q")
+        # ── Custom nav bar ──────────────────────────────────────
+        self.nav = ctk.CTkFrame(self.root, height=32, fg_color='#1A1A1A',
+                                corner_radius=0)
+        self.nav.pack(fill=tk.X, side=tk.TOP)
+        self.nav.pack_propagate(False)
 
-        tool_menu = tk.Menu(menubar, tearoff=0)
-        menubar.add_cascade(label="工具", menu=tool_menu)
-        tool_menu.add_command(label="孤岛触发验证", command=self.show_island_triggers)
+        self._btn_file = ctk.CTkButton(self.nav, text='文件',
+                                       fg_color='transparent', hover_color='#333333',
+                                       font=ctk.CTkFont(family=FONT, size=12),
+                                       height=32, width=60, corner_radius=0,
+                                       command=self._toggle_file_menu)
+        self._btn_file.pack(side=tk.LEFT, padx=(2, 0))
+
+        self._btn_tool = ctk.CTkButton(self.nav, text='工具',
+                                       fg_color='transparent', hover_color='#333333',
+                                       font=ctk.CTkFont(family=FONT, size=12),
+                                       height=32, width=60, corner_radius=0,
+                                       command=self._toggle_tool_menu)
+        self._btn_tool.pack(side=tk.LEFT)
 
         self.root.bind('<Control-o>', lambda e: self.open_file())
         self.root.bind('<Control-q>', lambda e: self.root.quit())
+        self.root.bind('<ButtonPress-1>', self._on_root_click)
 
+        # ── Canvas ──────────────────────────────────────────────
         self.canvas_widget = FlowchartCanvas(self.root)
 
         self.root.mainloop()
+
+    # ── menu toggles ──────────────────────────────────────────
+
+    def _toggle_file_menu(self):
+        if self._active_dropdown:
+            self._active_dropdown.destroy()
+            self._active_dropdown = None
+            return
+
+        items = [
+            ('打开 .map 文件...  Ctrl+O', self.open_file),
+            ('---', None),
+            ('退出  Ctrl+Q', self.root.quit),
+        ]
+        self._show_dropdown(self._btn_file, items)
+
+    def _toggle_tool_menu(self):
+        if self._active_dropdown:
+            self._active_dropdown.destroy()
+            self._active_dropdown = None
+            return
+
+        items = [
+            ('孤岛触发验证', self.show_island_triggers),
+        ]
+        self._show_dropdown(self._btn_tool, items)
+
+    def _show_dropdown(self, anchor_btn, items):
+        if self._active_dropdown:
+            self._active_dropdown.destroy()
+
+        def close():
+            self._active_dropdown = None
+
+        d = Dropdown(self.root, items, close)
+        x = anchor_btn.winfo_rootx() - self.root.winfo_rootx()
+        y = anchor_btn.winfo_rooty() - self.root.winfo_rooty() + 32
+        d.place(x=x, y=y)
+
+        self._active_dropdown = d
+        d.lift()
+
+    def _on_root_click(self, event):
+        if self._active_dropdown:
+            widget = self.root.winfo_containing(event.x_root, event.y_root)
+            if not self._is_dropdown_child(widget):
+                self._active_dropdown.destroy()
+                self._active_dropdown = None
+
+    def _is_dropdown_child(self, widget) -> bool:
+        if widget is None:
+            return False
+        if widget == self._active_dropdown or widget == self._btn_file or widget == self._btn_tool:
+            return True
+        if widget.master:
+            return self._is_dropdown_child(widget.master)
+        return False
+
+    # ── file operations ────────────────────────────────────────
 
     def open_file(self):
         filepath = filedialog.askopenfilename(
@@ -110,9 +203,9 @@ class App:
         win.transient(self.root)
 
         ctk.CTkLabel(win, text=f"以下 {len(islands)} 个触发为关闭状态且全程未被激活：",
-                     font=ctk.CTkFont(family="HarmonyOS Sans SC", size=13)).pack(pady=(12, 6), padx=16, anchor=tk.W)
+                     font=ctk.CTkFont(family=FONT, size=13)).pack(pady=(12, 6), padx=16, anchor=tk.W)
 
-        textbox = ctk.CTkTextbox(win, font=ctk.CTkFont(family="HarmonyOS Sans SC", size=12),
+        textbox = ctk.CTkTextbox(win, font=ctk.CTkFont(family=FONT, size=12),
                                  wrap="none")
         textbox.pack(fill=tk.BOTH, expand=True, padx=16, pady=(0, 8))
 

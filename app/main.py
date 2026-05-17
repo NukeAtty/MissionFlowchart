@@ -110,9 +110,9 @@ class App:
         win.transient(self.root)
 
         ctk.CTkLabel(win, text=f"以下 {len(islands)} 个触发为关闭状态且全程未被激活：",
-                     font=ctk.CTkFont(size=13)).pack(pady=(12, 6), padx=16, anchor=tk.W)
+                     font=ctk.CTkFont(family="HarmonyOS Sans SC", size=13)).pack(pady=(12, 6), padx=16, anchor=tk.W)
 
-        textbox = ctk.CTkTextbox(win, font=ctk.CTkFont(family="Consolas", size=12),
+        textbox = ctk.CTkTextbox(win, font=ctk.CTkFont(family="HarmonyOS Sans SC", size=12),
                                  wrap="none")
         textbox.pack(fill=tk.BOTH, expand=True, padx=16, pady=(0, 8))
 

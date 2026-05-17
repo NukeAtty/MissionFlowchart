@@ -1,6 +1,9 @@
+import os
 import tkinter as tk
+from PIL import Image, ImageTk
 from graph_builder import Graph
-from svg_icon import get_icon_image, PERSISTENCE_ICONS
+
+ICONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icons')
 
 
 HOUSE_COLORS = {
@@ -30,6 +33,27 @@ TEXT_COLOR = '#D0D0D0'
 TEXT_LIGHT = '#FFFFFF'
 
 FONT_FAMILY = 'HarmonyOS Sans SC'
+
+PERSISTENCE_ICONS = {
+    0: 'volatile.png',
+    1: 'semi-persistent.png',
+    2: 'persistent.png',
+}
+
+
+def _load_icon(filename: str, size: int) -> ImageTk.PhotoImage:
+    path = os.path.join(ICONS_DIR, filename)
+    img = Image.open(path)
+    img = img.resize((size, size), Image.LANCZOS)
+    return ImageTk.PhotoImage(img)
+
+_icon_cache: dict[str, ImageTk.PhotoImage] = {}
+
+def _cached_icon(filename: str, size: int) -> ImageTk.PhotoImage:
+    key = f'{filename}:{size}'
+    if key not in _icon_cache:
+        _icon_cache[key] = _load_icon(filename, size)
+    return _icon_cache[key]
 
 NODE_W = 190
 NODE_H = 108
@@ -117,11 +141,12 @@ class FlowchartCanvas:
         # Left: persistence icon (from Tags)
         tp = self.tag_persistence.get(trigger.id)
         if tp is not None and tp in PERSISTENCE_ICONS:
-            img = get_icon_image(PERSISTENCE_ICONS[tp], '#FFFFFF')
+            icon_size = BANNER_H - 4
+            img = _cached_icon(PERSISTENCE_ICONS[tp], icon_size)
             self._images.append(img)
-            self.canvas.create_image(x + 14, y + BANNER_H / 2,
+            self.canvas.create_image(x + icon_size // 2 + 4, y + BANNER_H / 2,
                                      image=img, anchor=tk.CENTER)
-            icon_x = 28
+            icon_x = icon_size + 10
         else:
             icon_x = 14
 

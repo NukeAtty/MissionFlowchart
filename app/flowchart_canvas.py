@@ -56,7 +56,7 @@ def _cached_icon(filename: str, size: int) -> ImageTk.PhotoImage:
     return _icon_cache[key]
 
 NODE_W = 190
-NODE_H = 108
+NODE_H = 124
 BANNER_H = 24
 
 
@@ -181,26 +181,26 @@ class FlowchartCanvas:
 
         # Name (up to 2 lines)
         name = trigger.name if trigger.name else f"#{trigger.id}"
-        self.canvas.create_text(x + w/2, y + BANNER_H + 8, text=name,
+        self.canvas.create_text(x + w/2, y + BANNER_H + 10, text=name,
                                 font=(FONT_FAMILY, 10, 'bold'),
                                 fill=TEXT_LIGHT, width=w - 16, anchor=tk.N)
 
         # ID | House
         house_text = trigger.house if trigger.house != '<none>' else '(无)'
-        self.canvas.create_text(x + w/2, y + BANNER_H + 32,
+        self.canvas.create_text(x + w/2, y + BANNER_H + 40,
                                 text=f"ID:{trigger.id} | {house_text}",
                                 font=(FONT_FAMILY, 8), fill=TEXT_COLOR)
 
         # Events / Actions
         evt_types = ','.join(str(e.event_type) for e in trigger.events) if trigger.events else '-'
         act_types = ','.join(str(a.action_type) for a in trigger.actions) if trigger.actions else '-'
-        self.canvas.create_text(x + w/2, y + BANNER_H + 48,
+        self.canvas.create_text(x + w/2, y + BANNER_H + 58,
                                 text=f"E:{evt_types}    A:{act_types}",
                                 font=(FONT_FAMILY, 8), fill=TEXT_COLOR)
 
         # Persistence
         if trigger.persistence == '1':
-            self.canvas.create_text(x + w/2, y + BANNER_H + 66,
+            self.canvas.create_text(x + w/2, y + BANNER_H + 78,
                                     text='持久', font=(FONT_FAMILY, 7, 'bold'),
                                     fill='#FFD54F')
 

@@ -204,26 +204,51 @@ class App:
         win = ctk.CTkToplevel(self.root)
         win.title(f"孤岛触发验证 ({len(islands)}个)")
         win.geometry("520x400")
+        win.configure(fg_color='#1E1E1E')
         win.transient(self.root)
+        win.after(10, lambda: win.lift())
 
-        ctk.CTkLabel(win, text=f"以下 {len(islands)} 个触发为关闭状态且全程未被激活：",
-                     font=ctk.CTkFont(family=FONT, size=13)).pack(pady=(12, 6), padx=16, anchor=tk.W)
+        # Header
+        header = ctk.CTkFrame(win, fg_color='transparent', height=40)
+        header.pack(fill=tk.X, padx=16, pady=(12, 4))
+        ctk.CTkLabel(header, text=f"孤岛触发验证",
+                     font=ctk.CTkFont(family=FONT, size=15, weight='bold'),
+                     text_color='#E0E0E0').pack(side=tk.LEFT)
+        ctk.CTkLabel(header, text=f"{len(islands)} 个",
+                     font=ctk.CTkFont(family=FONT, size=13),
+                     text_color='#4CAF50').pack(side=tk.LEFT, padx=8)
 
+        # Subtitle
+        ctk.CTkLabel(win, text="以下触发处于关闭状态且全程未被激活",
+                     font=ctk.CTkFont(family=FONT, size=11),
+                     text_color='#888888').pack(anchor=tk.W, padx=16, pady=(0, 8))
+
+        # List
         textbox = ctk.CTkTextbox(win, font=ctk.CTkFont(family=FONT, size=12),
-                                 wrap="none")
-        textbox.pack(fill=tk.BOTH, expand=True, padx=16, pady=(0, 8))
+                                 wrap="none", fg_color='#252525',
+                                 border_width=1, border_color='#3A3A3A',
+                                 corner_radius=6)
+        textbox.pack(fill=tk.BOTH, expand=True, padx=16, pady=(0, 10))
 
         textbox.configure(state="normal")
         if islands:
             for trig_id, name in islands:
-                textbox.insert(tk.END, f"{trig_id}  {name}\n")
+                textbox.insert(tk.END, f"  {trig_id}    {name}\n")
         else:
-            textbox.insert(tk.END, "(无)")
+            textbox.insert(tk.END, "  (无)")
             textbox.configure(text_color="#888888")
         textbox.configure(state="disabled")
 
-        ctk.CTkButton(win, text="关闭", command=win.destroy,
-                      width=80, height=32).pack(pady=(0, 12))
+        # Close button — tech style
+        btn_frame = ctk.CTkFrame(win, fg_color='transparent')
+        btn_frame.pack(fill=tk.X, padx=16, pady=(0, 14))
+        ctk.CTkButton(btn_frame, text='关闭', command=win.destroy,
+                      width=90, height=34,
+                      fg_color='#2A2A2A', hover_color='#3A3A3A',
+                      border_color='#4CAF50', border_width=1,
+                      text_color='#4CAF50',
+                      font=ctk.CTkFont(family=FONT, size=12),
+                      corner_radius=6).pack(side=tk.RIGHT)
 
 
 if __name__ == '__main__':

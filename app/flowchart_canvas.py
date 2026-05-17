@@ -235,41 +235,55 @@ class FlowchartCanvas:
                                       f'from:{edge.from_id}'))
 
     def _route_around_nodes(self, fx, fy, tx, ty, mid_y, from_id, to_id) -> list[float]:
-        """Find a path from (fx,fy) to (tx,ty) avoiding all intermediate nodes"""
         x_min, x_max = min(fx, tx), max(fx, tx)
 
-        # Collect obstacle nodes between source and target depth
         obstacles = []
         for nid, node in self.graph.nodes.items():
             if nid == from_id or nid == to_id:
                 continue
             nx, ny = node.x, node.y
-            # Only consider nodes between fy and ty in x range
-            if (ny + NODE_H > min(fy, ty) and ny < max(fy, ty) and
-                    nx + NODE_W > x_min - 10 and nx < x_max + 10):
+            if (ny + NODE_H > min(fy, ty) - 5 and ny < max(fy, ty) + 5 and
+                    nx + NODE_W > x_min - 5 and nx < x_max + 5):
                 obstacles.append(node)
 
         if not obstacles:
             return [fx, fy, fx, mid_y, tx, mid_y, tx, ty]
 
-        # Try increasing y-offsets from source
-        for offset in range(40, int(abs(ty - fy)), 20):
-            trial_y = fy + offset
-            blocked = False
+        def path_ok(y_h):
+            # Check horizontal segment
             for node in obstacles:
                 nx, ny = node.x, node.y
-                # Check horizontal segment
                 if (x_min < nx + NODE_W and x_max > nx and
-                        trial_y > ny and trial_y < ny + NODE_H):
-                    blocked = True
-                    break
-            if not blocked:
-                return [fx, fy, fx, trial_y, tx, trial_y, tx, ty]
+                        y_h >= ny - 2 and y_h <= ny + NODE_H + 2):
+                    return False
+            # Check left vertical (from fx,fy down to fx,y_h)
+            for node in obstacles:
+                nx, ny = node.x, node.y
+                if (abs(fx - (nx + NODE_W/2)) < NODE_W/2 + 4 and
+                        fy < ny + NODE_H and y_h > ny - 4):
+                    return False
+            # Check right vertical (from tx,y_h down to tx,ty)
+            for node in obstacles:
+                nx, ny = node.x, node.y
+                if (abs(tx - (nx + NODE_W/2)) < NODE_W/2 + 4 and
+                        ty > ny - 4 and y_h < ny + NODE_H):
+                    return False
+            return True
 
-        # Route outside: go far right first, then down, then left
-        far_x = max(fx, tx) + NODE_W + 60
-        return [fx, fy, fx, fy + 20, far_x, fy + 20,
-                far_x, ty - 20, tx, ty - 20, tx, ty]
+        if path_ok(mid_y):
+            return [fx, fy, fx, mid_y, tx, mid_y, tx, ty]
+
+        for offset in range(40, int(abs(ty - fy)) + 60, 20):
+            trial = fy + offset
+            if trial >= ty:
+                break
+            if path_ok(trial):
+                return [fx, fy, fx, trial, tx, trial, tx, ty]
+
+        # Route outside all nodes: go far right, then down, then left
+        far_x = max(n.x + NODE_W for n in obstacles) + 80 if obstacles else max(fx, tx) + NODE_W + 80
+        return [fx, fy, fx, fy + 30, far_x, fy + 30,
+                far_x, ty - 30, tx, ty - 30, tx, ty]
 
     # ── color helpers ──────────────────────────────────────────
 

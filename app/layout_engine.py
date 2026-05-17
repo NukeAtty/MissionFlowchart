@@ -58,8 +58,24 @@ class LayoutEngine:
         for i in range(3):
             self._assign_x(depth_nodes, parents, children, max_depth)
 
+        self._pull_children(children, parents)
         self._prevent_overlaps()
         self._compute_bounds()
+
+    def _pull_children(self, children: dict[str, list[str]],
+                       parents: dict[str, list[str]]):
+        """Pull distant children closer to their parent"""
+        for pid, cids in children.items():
+            if not cids:
+                continue
+            p_node = self.graph.nodes[pid]
+            for cid in cids:
+                c_node = self.graph.nodes[cid]
+                dist = abs(c_node.x - p_node.x)
+                if dist > self.NODE_W * 3:
+                    # Pull halfway toward parent
+                    mid = (c_node.x + p_node.x) / 2
+                    c_node.x = mid
 
     def _prevent_overlaps(self):
         for _ in range(3):

@@ -4,18 +4,22 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import tkinter as tk
 from tkinter import filedialog, messagebox
+import customtkinter as ctk
+
 from map_parser import MapParser
 from graph_builder import Graph
 from layout_engine import LayoutEngine
 from flowchart_canvas import FlowchartCanvas
 
+ctk.set_appearance_mode("dark")
+ctk.set_default_color_theme("blue")
+
 
 class App:
     def __init__(self):
-        self.root = tk.Tk()
+        self.root = ctk.CTk()
         self.root.title("RA2/YR 任务流程图")
         self.root.geometry("1200x800")
-        self.root.configure(bg='white')
 
         self.parser: MapParser | None = None
         self.graph: Graph | None = None
@@ -82,12 +86,8 @@ class App:
             messagebox.showwarning("提示", "请先打开一个 .map 文件")
             return
 
-        # Collect targets of all action type 53 edges
-        activated: set[str] = set()
-        for edge in self.graph.edges:
-            activated.add(edge.to_id)
+        activated: set[str] = {e.to_id for e in self.graph.edges}
 
-        # Island: DISABLED=1 AND not activated by any edge
         islands: list[tuple[str, str]] = []
         for trig_id, t in self.parser.triggers.items():
             if trig_id not in self.graph.nodes:
@@ -95,40 +95,29 @@ class App:
             if t.disabled and trig_id not in activated:
                 islands.append((trig_id, t.name))
 
-        # Show in popup window
-        win = tk.Toplevel(self.root)
+        win = ctk.CTkToplevel(self.root)
         win.title(f"孤岛触发验证 ({len(islands)}个)")
         win.geometry("520x400")
-        win.configure(bg='white')
         win.transient(self.root)
 
-        frame = tk.Frame(win, bg='white')
-        frame.pack(fill=tk.BOTH, expand=True, padx=8, pady=8)
+        ctk.CTkLabel(win, text=f"以下 {len(islands)} 个触发为关闭状态且全程未被激活：",
+                     font=ctk.CTkFont(size=13)).pack(pady=(12, 6), padx=16, anchor=tk.W)
 
-        tk.Label(frame, text=f"以下 {len(islands)} 个触发为关闭状态且全程未被激活：",
-                 font=('Microsoft YaHei', 10), bg='white', anchor=tk.W).pack(fill=tk.X)
+        textbox = ctk.CTkTextbox(win, font=ctk.CTkFont(family="Consolas", size=12),
+                                 wrap="none")
+        textbox.pack(fill=tk.BOTH, expand=True, padx=16, pady=(0, 8))
 
-        list_frame = tk.Frame(frame, bg='white')
-        list_frame.pack(fill=tk.BOTH, expand=True, pady=6)
+        textbox.configure(state="normal")
+        if islands:
+            for trig_id, name in islands:
+                textbox.insert(tk.END, f"{trig_id}  {name}\n")
+        else:
+            textbox.insert(tk.END, "(无)")
+            textbox.configure(text_color="#888888")
+        textbox.configure(state="disabled")
 
-        scrollbar = tk.Scrollbar(list_frame)
-        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
-
-        listbox = tk.Listbox(list_frame, yscrollcommand=scrollbar.set,
-                             font=('Consolas', 10), selectmode=tk.SINGLE)
-        listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        scrollbar.config(command=listbox.yview)
-
-        for trig_id, name in islands:
-            listbox.insert(tk.END, f"{trig_id}  {name}")
-
-        if not islands:
-            listbox.insert(tk.END, "(无)")
-            listbox.config(fg='#999')
-
-        btn = tk.Button(frame, text="关闭", command=win.destroy,
-                        font=('Microsoft YaHei', 9))
-        btn.pack(pady=(4, 0))
+        ctk.CTkButton(win, text="关闭", command=win.destroy,
+                      width=80, height=32).pack(pady=(0, 12))
 
 
 if __name__ == '__main__':

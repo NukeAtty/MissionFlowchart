@@ -22,24 +22,24 @@ HOUSE_COLORS = {
     'Special':      '#DDDD00',
 }
 
-EDGE_COLOR = '#228B22'
+EDGE_COLOR = '#4CAF50'
 EDGE_LABEL = '开启'
 
-DARK_HOUSES = {'Americans', 'Alliance', 'French', 'British', 'Russians', 'Iraqis',
-               'Libyans', 'Cubans', 'Africans', 'Arabs'}
+CANVAS_BG = '#1E1E1E'
+TEXT_COLOR = '#E0E0E0'
+TEXT_LIGHT = '#FFFFFF'
+OUTLINE_COLOR = '#555555'
+OUTLINE_DISABLED = '#444444'
 
 
 class FlowchartCanvas:
     def __init__(self, parent):
-        self.canvas = tk.Canvas(parent, bg='#FAFAFA', highlightthickness=0,
+        self.canvas = tk.Canvas(parent, bg=CANVAS_BG, highlightthickness=0,
                                 cursor='hand2')
         self.canvas.pack(fill=tk.BOTH, expand=True)
 
         self.graph: Graph | None = None
         self.house_color_map: dict[str, str] | None = None
-
-        self._drag_start_x = 0
-        self._drag_start_y = 0
 
         self.canvas.bind('<ButtonPress-1>', self._on_press)
         self.canvas.bind('<B1-Motion>', self._on_drag)
@@ -55,7 +55,7 @@ class FlowchartCanvas:
             w = self.canvas.winfo_width() or 800
             h = self.canvas.winfo_height() or 600
             self.canvas.create_text(w/2, h/2, text="没有触发器数据",
-                                    font=('Microsoft YaHei', 16), fill='#999')
+                                    font=('Microsoft YaHei', 16), fill='#888')
             return
 
         max_x = max(n.x for n in graph.nodes.values()) + 190 + 60
@@ -73,19 +73,19 @@ class FlowchartCanvas:
         w, h = 190, 84
         trigger = node.trigger
 
-        color = '#D9D9D9'
+        color = '#4A4A4A'
         if self.house_color_map:
             color = self.house_color_map.get(trigger.house)
         if not color:
-            color = HOUSE_COLORS.get(trigger.house, '#D9D9D9')
+            color = HOUSE_COLORS.get(trigger.house, '#4A4A4A')
 
-        outline_style = '#AAAAAA' if trigger.disabled else '#333333'
-        fill_color = self._dim_color(color) if trigger.disabled else color
+        outline_style = OUTLINE_DISABLED if trigger.disabled else OUTLINE_COLOR
+        fill_color = self._mix_dark(color) if trigger.disabled else color
 
         self.canvas.create_rectangle(x, y, x + w, y + h,
                                      fill=fill_color, outline=outline_style, width=2)
 
-        text_color = 'white' if trigger.house in DARK_HOUSES else 'black'
+        text_color = TEXT_LIGHT
 
         name = trigger.name if trigger.name else f"#{trigger.id}"
         if trigger.disabled:
@@ -96,23 +96,23 @@ class FlowchartCanvas:
 
         house_text = trigger.house if trigger.house != '<none>' else '(无)'
         self.canvas.create_text(x + w/2, y + 34, text=f"ID:{trigger.id} | {house_text}",
-                                font=('Consolas', 8), fill=text_color)
+                                font=('Consolas', 8), fill=TEXT_COLOR)
 
         evt_types = ','.join(str(e.event_type) for e in trigger.events) if trigger.events else '-'
         act_types = ','.join(str(a.action_type) for a in trigger.actions) if trigger.actions else '-'
         self.canvas.create_text(x + w/2, y + 54, text=f"E:{evt_types}    A:{act_types}",
-                                font=('Consolas', 8), fill=text_color)
+                                font=('Consolas', 8), fill=TEXT_COLOR)
 
         diff = f"{'√' if trigger.easy=='1' else '-'}{'√' if trigger.normal=='1' else '-'}{'√' if trigger.hard=='1' else '-'}"
         self.canvas.create_text(x + w/2, y + 72, text=f"{'重' if trigger.persistence=='1' else ''}    {diff}",
-                                font=('Consolas', 7), fill=text_color)
+                                font=('Consolas', 7), fill=TEXT_COLOR)
 
-    def _dim_color(self, hex_color: str) -> str:
+    def _mix_dark(self, hex_color: str) -> str:
         r, g, b = int(hex_color[1:3], 16), int(hex_color[3:5], 16), int(hex_color[5:7], 16)
-        r = min(255, r + (255 - r) * 0.5)
-        g = min(255, g + (255 - g) * 0.5)
-        b = min(255, b + (255 - b) * 0.5)
-        return f'#{int(r):02x}{int(g):02x}{int(b):02x}'
+        r = int(r * 0.45)
+        g = int(g * 0.45)
+        b = int(b * 0.45)
+        return f'#{r:02x}{g:02x}{b:02x}'
 
     def _draw_edge(self, edge):
         from_node = self.graph.nodes.get(edge.from_id)

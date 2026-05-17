@@ -55,7 +55,7 @@ def _cached_icon(filename: str, size: int) -> ImageTk.PhotoImage:
         _icon_cache[key] = _load_icon(filename, size)
     return _icon_cache[key]
 
-NODE_W = 190
+NODE_W = 250
 NODE_H = 140
 BANNER_H = 24
 
@@ -179,11 +179,11 @@ class FlowchartCanvas:
                                         fill=sep_color, anchor=tk.E)
                 cur_x -= 6
 
-        # Name (up to 2 lines)
+        # Name (single line)
         name = trigger.name if trigger.name else f"#{trigger.id}"
         self.canvas.create_text(x + w/2, y + BANNER_H + 14, text=name,
                                 font=(FONT_FAMILY, 10, 'bold'),
-                                fill=TEXT_LIGHT, width=w - 16, anchor=tk.N)
+                                fill=TEXT_LIGHT, anchor=tk.N)
 
         # ID | House
         house_text = trigger.house if trigger.house != '<none>' else '(无)'

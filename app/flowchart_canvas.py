@@ -409,7 +409,7 @@ class FlowchartCanvas:
         self._dismiss_popup()
 
     def _on_motion(self, event):
-        if self._popup_active:
+        if self._popup_active or not self.graph:
             return
         # Find node under cursor
         cx = self.canvas.canvasx(event.x)

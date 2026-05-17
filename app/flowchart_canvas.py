@@ -198,12 +198,6 @@ class FlowchartCanvas:
                                 text=f"E:{evt_types}    A:{act_types}",
                                 font=(FONT_FAMILY, 8), fill=TEXT_COLOR)
 
-        # Persistence
-        if trigger.persistence == '1':
-            self.canvas.create_text(x + w/2, y + BANNER_H + 88,
-                                    text='持久', font=(FONT_FAMILY, 7, 'bold'),
-                                    fill='#FFD54F')
-
     def _draw_edge(self, edge):
         from_node = self.graph.nodes.get(edge.from_id)
         to_node = self.graph.nodes.get(edge.to_id)

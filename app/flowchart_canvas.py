@@ -28,9 +28,11 @@ CANVAS_BG = '#1E1E1E'
 TEXT_COLOR = '#D0D0D0'
 TEXT_LIGHT = '#FFFFFF'
 
+FONT_FAMILY = 'HarmonyOS Sans SC'
+
 NODE_W = 190
-NODE_H = 84
-RADIUS = 10
+NODE_H = 104
+BANNER_H = 16
 
 
 class FlowchartCanvas:
@@ -56,7 +58,7 @@ class FlowchartCanvas:
             w = self.canvas.winfo_width() or 800
             h = self.canvas.winfo_height() or 600
             self.canvas.create_text(w/2, h/2, text="没有触发器数据",
-                                    font=('Microsoft YaHei', 16), fill='#888')
+                                    font=(FONT_FAMILY, 16), fill='#888')
             return
 
         max_x = max(n.x for n in graph.nodes.values()) + NODE_W + 60
@@ -94,44 +96,49 @@ class FlowchartCanvas:
             outline_w = 2
 
         # Drop shadow
-        self._rounded_rect(x + 3, y + 3, w, h, RADIUS,
-                           fill='#000000', outline='')
+        self.canvas.create_rectangle(x + 3, y + 3, x + w + 3, y + h + 3,
+                                     fill='#000000', outline='', width=0)
 
         # Main body
-        self._rounded_rect(x, y, w, h, RADIUS,
-                           fill=fill, outline=outline, outline_width=outline_w)
+        self.canvas.create_rectangle(x, y, x + w, y + h,
+                                     fill=fill, outline=outline, width=outline_w)
 
-        # Top accent bar with status icon
+        # Banner bar
         accent = self._lighten(base, 0.2)
-        self._rounded_rect_top(x, y, w, 14, RADIUS, fill=accent, outline='')
+        self.canvas.create_rectangle(x, y, x + w, y + BANNER_H,
+                                     fill=accent, outline='', width=0)
+
         if trigger.disabled:
-            self.canvas.create_text(x + 12, y + 7, text='\u274e',
-                                    font=('Microsoft YaHei', 8), fill='#FFFFFF')
+            self.canvas.create_text(x + 12, y + 8, text='\u274e',
+                                    font=(FONT_FAMILY, 9), fill='#FFFFFF')
 
+        # Name (up to 2 lines)
         name = trigger.name if trigger.name else f"#{trigger.id}"
+        self.canvas.create_text(x + w/2, y + BANNER_H + 10, text=name,
+                                font=(FONT_FAMILY, 10, 'bold'),
+                                fill=TEXT_LIGHT, width=w - 16, anchor=tk.N)
 
-        self.canvas.create_text(x + w/2, y + 20, text=name,
-                                font=('Microsoft YaHei', 10, 'bold'),
-                                fill=TEXT_LIGHT, width=w - 16)
-
+        # ID | House
         house_text = trigger.house if trigger.house != '<none>' else '(无)'
-        self.canvas.create_text(x + w/2, y + 40,
+        self.canvas.create_text(x + w/2, y + BANNER_H + 34,
                                 text=f"ID:{trigger.id} | {house_text}",
-                                font=('Consolas', 8), fill=TEXT_COLOR)
+                                font=(FONT_FAMILY, 8), fill=TEXT_COLOR)
 
+        # Events / Actions
         evt_types = ','.join(str(e.event_type) for e in trigger.events) if trigger.events else '-'
         act_types = ','.join(str(a.action_type) for a in trigger.actions) if trigger.actions else '-'
-        self.canvas.create_text(x + w/2, y + 56,
+        self.canvas.create_text(x + w/2, y + BANNER_H + 50,
                                 text=f"E:{evt_types}    A:{act_types}",
-                                font=('Consolas', 8), fill=TEXT_COLOR)
+                                font=(FONT_FAMILY, 8), fill=TEXT_COLOR)
 
+        # Difficulty / Persistence
         diff = (f"{'√' if trigger.easy=='1' else '-'}"
                 f"{'√' if trigger.normal=='1' else '-'}"
                 f"{'√' if trigger.hard=='1' else '-'}")
         tag = '重' if trigger.persistence == '1' else ''
-        self.canvas.create_text(x + w/2, y + 72,
+        self.canvas.create_text(x + w/2, y + BANNER_H + 66,
                                 text=f"{tag}    {diff}",
-                                font=('Consolas', 7), fill=TEXT_COLOR)
+                                font=(FONT_FAMILY, 7), fill=TEXT_COLOR)
 
     def _draw_edge(self, edge):
         from_node = self.graph.nodes.get(edge.from_id)
@@ -149,60 +156,6 @@ class FlowchartCanvas:
         self.canvas.create_line(fx, fy, fx, mid_y, tx, mid_y, tx, ty,
                                 fill=EDGE_COLOR, width=2,
                                 arrow=tk.LAST, arrowshape=(12, 14, 6))
-
-    # ── rounded rectangle helpers ──────────────────────────────
-
-    def _rounded_rect(self, x, y, w, h, r, fill='', outline='', outline_width=1):
-        items = []
-        items.append(self.canvas.create_arc(
-            x, y, x + 2*r, y + 2*r, start=90, extent=90,
-            fill=fill, outline='', width=0))
-        items.append(self.canvas.create_arc(
-            x + w - 2*r, y, x + w, y + 2*r, start=0, extent=90,
-            fill=fill, outline='', width=0))
-        items.append(self.canvas.create_arc(
-            x, y + h - 2*r, x + 2*r, y + h, start=180, extent=90,
-            fill=fill, outline='', width=0))
-        items.append(self.canvas.create_arc(
-            x + w - 2*r, y + h - 2*r, x + w, y + h, start=270, extent=90,
-            fill=fill, outline='', width=0))
-
-        items.append(self.canvas.create_rectangle(
-            x + r, y, x + w - r, y + h, fill=fill, outline='', width=0))
-        items.append(self.canvas.create_rectangle(
-            x, y + r, x + w, y + h - r, fill=fill, outline='', width=0))
-
-        if outline:
-            items.append(self.canvas.create_arc(
-                x, y, x + 2*r, y + 2*r, start=90, extent=90,
-                style=tk.ARC, outline=outline, width=outline_width))
-            items.append(self.canvas.create_arc(
-                x + w - 2*r, y, x + w, y + 2*r, start=0, extent=90,
-                style=tk.ARC, outline=outline, width=outline_width))
-            items.append(self.canvas.create_arc(
-                x, y + h - 2*r, x + 2*r, y + h, start=180, extent=90,
-                style=tk.ARC, outline=outline, width=outline_width))
-            items.append(self.canvas.create_arc(
-                x + w - 2*r, y + h - 2*r, x + w, y + h, start=270, extent=90,
-                style=tk.ARC, outline=outline, width=outline_width))
-            items.append(self.canvas.create_line(
-                x + r, y, x + w - r, y, fill=outline, width=outline_width))
-            items.append(self.canvas.create_line(
-                x + r, y + h, x + w - r, y + h, fill=outline, width=outline_width))
-            items.append(self.canvas.create_line(
-                x, y + r, x, y + h - r, fill=outline, width=outline_width))
-            items.append(self.canvas.create_line(
-                x + w, y + r, x + w, y + h - r, fill=outline, width=outline_width))
-
-    def _rounded_rect_top(self, x, y, w, h, r, fill='', outline=''):
-        self.canvas.create_arc(x, y, x + 2*r, y + 2*r, start=90, extent=90,
-                               fill=fill, outline='', width=0)
-        self.canvas.create_arc(x + w - 2*r, y, x + w, y + 2*r, start=0, extent=90,
-                               fill=fill, outline='', width=0)
-        self.canvas.create_rectangle(x + r, y, x + w - r, y + h,
-                                     fill=fill, outline='', width=0)
-        self.canvas.create_rectangle(x, y + r, x + w, y + h,
-                                     fill=fill, outline='', width=0)
 
     # ── color helpers ──────────────────────────────────────────
 

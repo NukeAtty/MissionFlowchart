@@ -10,6 +10,9 @@ from map_parser import MapParser
 from graph_builder import Graph
 from layout_engine import LayoutEngine
 from flowchart_canvas import FlowchartCanvas
+from font_loader import load_fonts
+
+load_fonts()
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")

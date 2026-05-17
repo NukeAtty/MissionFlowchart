@@ -283,12 +283,14 @@ class FlowchartCanvas:
             cw = 800
             ch = 600
 
-        # Detail panel
+        # Detail panel — centered in viewport regardless of scroll
         pw, ph = 460, 400
-        px = (cw - pw) / 2
-        py = (ch - ph) / 2
-        px = max(20, px)
-        py = max(20, py)
+        center_x = self.canvas.canvasx(cw / 2)
+        center_y = self.canvas.canvasy(ch / 2)
+        px = center_x - pw / 2
+        py = center_y - ph / 2
+        px = max(self.canvas.canvasx(20), px)
+        py = max(self.canvas.canvasy(20), py)
 
         self.canvas.create_rectangle(px, py, px + pw, py + ph,
                                      fill='#252525', outline=border_color, width=3,

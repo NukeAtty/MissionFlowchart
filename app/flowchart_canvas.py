@@ -117,14 +117,11 @@ class FlowchartCanvas:
         # Left: persistence icon (from Tags)
         tp = self.tag_persistence.get(trigger.id)
         if tp is not None and tp in PERSISTENCE_ICONS:
-            try:
-                img = get_icon_image(PERSISTENCE_ICONS[tp], '#FFFFFF')
-                self._images.append(img)
-                self.canvas.create_image(x + 14, y + BANNER_H / 2,
-                                         image=img, anchor=tk.CENTER)
-                icon_x = 28
-            except Exception:
-                icon_x = 14
+            img = get_icon_image(PERSISTENCE_ICONS[tp], '#FFFFFF')
+            self._images.append(img)
+            self.canvas.create_image(x + 14, y + BANNER_H / 2,
+                                     image=img, anchor=tk.CENTER)
+            icon_x = 28
         else:
             icon_x = 14
 

@@ -139,9 +139,9 @@ class FlowchartCanvas:
                                      fill=accent, outline='', width=0)
 
         # Left: persistence icon (from Tags)
+        icon_size = BANNER_H - 4
         tp = self.tag_persistence.get(trigger.id)
         if tp is not None and tp in PERSISTENCE_ICONS:
-            icon_size = BANNER_H - 4
             img = _cached_icon(PERSISTENCE_ICONS[tp], icon_size)
             self._images.append(img)
             self.canvas.create_image(x + icon_size // 2 + 4, y + BANNER_H / 2,
@@ -152,9 +152,11 @@ class FlowchartCanvas:
 
         # Status icon (disabled)
         if trigger.disabled:
-            self.canvas.create_text(x + icon_x, y + BANNER_H / 2,
-                                    text='\u274e', font=(FONT_FAMILY, 10),
-                                    fill='#FFFFFF', anchor=tk.W)
+            dimg = _cached_icon('disabled.png', icon_size)
+            self._images.append(dimg)
+            self.canvas.create_image(x + icon_x + icon_size // 2, y + BANNER_H / 2,
+                                     image=dimg, anchor=tk.CENTER)
+            icon_x += icon_size + 6
 
         # Right: E | M | H
         diff_parts = []

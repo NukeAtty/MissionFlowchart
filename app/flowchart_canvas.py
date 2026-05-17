@@ -23,8 +23,6 @@ HOUSE_COLORS = {
 }
 
 EDGE_COLOR = '#4CAF50'
-EDGE_COLOR_DIM = '#2E7D32'
-EDGE_LABEL = '开启'
 
 CANVAS_BG = '#1E1E1E'
 TEXT_COLOR = '#D0D0D0'
@@ -103,13 +101,14 @@ class FlowchartCanvas:
         self._rounded_rect(x, y, w, h, RADIUS,
                            fill=fill, outline=outline, outline_width=outline_w)
 
-        # Top accent bar
+        # Top accent bar with status icon
         accent = self._lighten(base, 0.2)
         self._rounded_rect_top(x, y, w, 14, RADIUS, fill=accent, outline='')
+        if trigger.disabled:
+            self.canvas.create_text(x + 12, y + 7, text='\u274e',
+                                    font=('Microsoft YaHei', 8), fill='#FFFFFF')
 
         name = trigger.name if trigger.name else f"#{trigger.id}"
-        if trigger.disabled:
-            name = f"[关] {name}"
 
         self.canvas.create_text(x + w/2, y + 20, text=name,
                                 font=('Microsoft YaHei', 10, 'bold'),
@@ -145,27 +144,11 @@ class FlowchartCanvas:
         tx = to_node.x + NODE_W / 2
         ty = to_node.y
 
-        dy = abs(ty - fy)
-        cp_offset = max(40, dy * 0.3)
-
-        points = [
-            fx, fy,
-            fx, fy + cp_offset,
-            tx, ty - cp_offset,
-            tx, ty,
-        ]
-
-        self.canvas.create_line(*points, fill=EDGE_COLOR_DIM, width=4,
-                                smooth=True, splinesteps=36)
-        self.canvas.create_line(*points, fill=EDGE_COLOR, width=2,
-                                smooth=True, splinesteps=36,
-                                arrow=tk.LAST, arrowshape=(12, 14, 6))
-
-        mid_x = (fx + tx) / 2
         mid_y = (fy + ty) / 2
-        self.canvas.create_text(mid_x + 16, mid_y - 6, text=EDGE_LABEL,
-                                font=('Microsoft YaHei', 7), fill=EDGE_COLOR,
-                                anchor=tk.W)
+
+        self.canvas.create_line(fx, fy, fx, mid_y, tx, mid_y, tx, ty,
+                                fill=EDGE_COLOR, width=2,
+                                arrow=tk.LAST, arrowshape=(12, 14, 6))
 
     # ── rounded rectangle helpers ──────────────────────────────
 

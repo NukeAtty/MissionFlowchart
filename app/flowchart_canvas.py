@@ -283,13 +283,6 @@ class FlowchartCanvas:
             cw = 800
             ch = 600
 
-        # Overlay: #000000 at ~50% opacity via stipple
-        self.canvas.create_rectangle(
-            self.canvas.canvasx(0), self.canvas.canvasy(0),
-            self.canvas.canvasx(cw), self.canvas.canvasy(ch),
-            fill='#000000', stipple='gray50', outline='', width=0,
-            tags=('popup',))
-
         # Detail panel
         pw, ph = 460, 400
         px = (cw - pw) / 2

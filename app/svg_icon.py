@@ -9,8 +9,8 @@ SVG_NS = 'http://www.w3.org/2000/svg'
 
 _icon_cache: dict[str, ImageTk.PhotoImage] = {}
 
-SIZE = 128
-SCALE = SIZE / 24.0
+ICON_SIZE = 20
+SCALE = ICON_SIZE / 24.0
 
 
 def get_icon_image(filename: str, color: str = '#FFFFFF') -> ImageTk.PhotoImage:
@@ -19,7 +19,7 @@ def get_icon_image(filename: str, color: str = '#FFFFFF') -> ImageTk.PhotoImage:
         return _icon_cache[cache_key]
 
     filepath = os.path.join(ICONS_DIR, filename)
-    img = Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0))
+    img = Image.new('RGBA', (ICON_SIZE, ICON_SIZE), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
     tree = ET.parse(filepath)
@@ -45,9 +45,11 @@ def get_icon_image(filename: str, color: str = '#FFFFFF') -> ImageTk.PhotoImage:
             pts = _flatten_path(d)
             if len(pts) >= 6:
                 if fill_rule == 'evenodd':
-                    _draw_evenodd_polygon(draw, pts, use_color)
+                    _draw_evenodd_polygon(draw, subpaths, use_color)
                 else:
-                    draw.polygon(pts, fill=use_color)
+                    for sp in subpaths:
+                        if len(sp) >= 3:
+                            draw.polygon(sp, fill=use_color)
         elif tag == 'rect':
             x = float(elem.get('x', 0)) * SCALE
             y = float(elem.get('y', 0)) * SCALE
@@ -75,80 +77,65 @@ def get_icon_image(filename: str, color: str = '#FFFFFF') -> ImageTk.PhotoImage:
     return photo
 
 
-def _flatten_path(d: str) -> list[tuple[float, float]]:
+def _flatten_path(d: str) -> list[list[tuple[float, float]]]:
+    """Returns list of sub-paths, each being a list of (x, y) points"""
     tokens = re.findall(r'[A-Za-z]|[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?', d)
-    points: list[tuple[float, float]] = []
-    sub_path: list[tuple[float, float]] = []
+    all_subpaths: list[list[tuple[float, float]]] = []
+    cur_subpath: list[tuple[float, float]] = []
     i = 0
     cur_x = 0.0
     cur_y = 0.0
 
     def emit(x, y):
+        nonlocal cur_x, cur_y
         sx = x * SCALE
         sy = y * SCALE
-        sub_path.append((sx, sy))
-        return x, y
+        cur_subpath.append((sx, sy))
+        cur_x, cur_y = x, y
+
+    def close_subpath():
+        nonlocal cur_subpath
+        if len(cur_subpath) >= 2:
+            all_subpaths.append(cur_subpath)
+        cur_subpath = []
 
     while i < len(tokens):
         cmd = tokens[i]
         i += 1
         if cmd == 'M':
-            if sub_path:
-                points.extend(sub_path)
-            cur_x, cur_y = emit(float(tokens[i]), float(tokens[i + 1]))
+            close_subpath()
+            emit(float(tokens[i]), float(tokens[i + 1]))
             i += 2
         elif cmd == 'L':
-            cur_x, cur_y = emit(float(tokens[i]), float(tokens[i + 1]))
+            emit(float(tokens[i]), float(tokens[i + 1]))
             i += 2
         elif cmd == 'H':
-            cur_x, _ = emit(float(tokens[i]), cur_y)
+            emit(float(tokens[i]), cur_y)
             i += 1
         elif cmd == 'V':
-            _, cur_y = emit(cur_x, float(tokens[i]))
+            emit(cur_x, float(tokens[i]))
             i += 1
         elif cmd in ('Z', 'z'):
-            if sub_path:
-                points.extend(sub_path)
-            sub_path = []
+            if cur_subpath:
+                cur_subpath.append(cur_subpath[0])
+            close_subpath()
 
-    if sub_path:
-        points.extend(sub_path)
-    return [(x, y) for x, y in points]
+    close_subpath()
+    return all_subpaths
 
 
-def _draw_evenodd_polygon(draw, points, color):
-    """Even-odd fill using PIL: fill outer, subtract holes via mask"""
-    mask = Image.new('L', (SIZE, SIZE), 0)
-    mask_draw = ImageDraw.Draw(mask)
-    # Draw all sub-paths white on black mask
-    sub_paths = _split_subpaths(points)
-    for sp in sub_paths:
-        if len(sp) >= 6:
-            mask_draw.polygon(sp, fill=255)
-    # Evenodd: pixels with odd number of fills are inside
-    # Draw filled color only where mask is non-zero
-    color_img = Image.new('RGBA', (SIZE, SIZE), color)
-    # Apply mask: keep pixels with odd count, discard even
-    # Since we only have fill (255) and no way to count, 
-    # we invert even layers. Simpler: use mask as alpha.
-    r, g, b = _hex_to_rgb(color)
-    overlay = Image.new('RGBA', (SIZE, SIZE), (r, g, b, 0))
-    # This is approximate. For simple 2-subpath cases (outer + 1 hole),
-    # filling outer then erasing hole works.
-    if len(sub_paths) >= 2:
-        draw.polygon(sub_paths[0], fill=color)
-        for hole in sub_paths[1:]:
+def _draw_evenodd_polygon(draw, subpaths: list[list[tuple[float, float]]], color):
+    """Even-odd fill: fill first sub-path (outer), erase subsequent (holes) with transparent"""
+    if not subpaths:
+        return
+    # Fill outer boundary
+    outer = subpaths[0]
+    if len(outer) >= 3:
+        draw.polygon(outer, fill=color)
+    # Erase holes
+    for hole in subpaths[1:]:
+        if len(hole) >= 3:
             draw.polygon(hole, fill=(0, 0, 0, 0))
-
-
-def _split_subpaths(points):
-    """Split flat point list into sub-paths at repeated points (M marks)"""
-    return [points]  # simplified
-
-
-def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
-    h = hex_color.lstrip('#')
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
 
 PERSISTENCE_ICONS = {

@@ -140,18 +140,20 @@ class FlowchartCanvas:
             clr = '#FFFFFF' if val == '1' else '#808080'
             diff_parts.append((label, clr))
 
-        cur_x = x + w - 8
+        # Fixed-width positioning (8pt bold chars ~7px wide)
         sep_color = '#555555'
+        # Start from right edge
+        cur_x = x + w - 10
         for label, clr in reversed(diff_parts):
-            t = self.canvas.create_text(cur_x, y + BANNER_H / 2,
-                                        text=label, font=(FONT_FAMILY, 8, 'bold'),
-                                        fill=clr, anchor=tk.E)
-            cur_x = self.canvas.bbox(t)[0] - 4
+            self.canvas.create_text(cur_x, y + BANNER_H / 2,
+                                    text=label, font=(FONT_FAMILY, 8, 'bold'),
+                                    fill=clr, anchor=tk.E)
+            cur_x -= 12
             if label != 'E':
                 self.canvas.create_text(cur_x, y + BANNER_H / 2,
                                         text='|', font=(FONT_FAMILY, 8),
                                         fill=sep_color, anchor=tk.E)
-                cur_x -= 8
+                cur_x -= 6
 
         # Name (up to 2 lines)
         name = trigger.name if trigger.name else f"#{trigger.id}"

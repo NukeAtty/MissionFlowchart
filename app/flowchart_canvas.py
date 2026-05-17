@@ -235,29 +235,41 @@ class FlowchartCanvas:
                                       f'from:{edge.from_id}'))
 
     def _route_around_nodes(self, fx, fy, tx, ty, mid_y, from_id, to_id) -> list[float]:
-        """Check if any node obstructs the path and adjust route"""
+        """Find a path from (fx,fy) to (tx,ty) avoiding all intermediate nodes"""
         x_min, x_max = min(fx, tx), max(fx, tx)
+
+        # Collect obstacle nodes between source and target depth
+        obstacles = []
         for nid, node in self.graph.nodes.items():
             if nid == from_id or nid == to_id:
                 continue
             nx, ny = node.x, node.y
-            # Check horizontal segment (at mid_y)
-            if (x_min < nx + NODE_W and x_max > nx and
-                    mid_y > ny and mid_y < ny + NODE_H):
-                # Obstruction: route close to source
-                mid_y = fy + 40
-                return [fx, fy, fx, mid_y, tx, mid_y, tx, ty]
-            # Check vertical segment from source
-            if (abs(fx - (nx + NODE_W/2)) < NODE_W/2 + 4 and
-                    fy < ny + NODE_H and mid_y > ny):
-                mid_y = fy + 40
-                return [fx, fy, fx, mid_y, tx, mid_y, tx, ty]
-            # Check vertical segment to target
-            if (abs(tx - (nx + NODE_W/2)) < NODE_W/2 + 4 and
-                    ty > ny and mid_y < ny + NODE_H):
-                mid_y = fy + 40
-                return [fx, fy, fx, mid_y, tx, mid_y, tx, ty]
-        return [fx, fy, fx, mid_y, tx, mid_y, tx, ty]
+            # Only consider nodes between fy and ty in x range
+            if (ny + NODE_H > min(fy, ty) and ny < max(fy, ty) and
+                    nx + NODE_W > x_min - 10 and nx < x_max + 10):
+                obstacles.append(node)
+
+        if not obstacles:
+            return [fx, fy, fx, mid_y, tx, mid_y, tx, ty]
+
+        # Try increasing y-offsets from source
+        for offset in range(40, int(abs(ty - fy)), 20):
+            trial_y = fy + offset
+            blocked = False
+            for node in obstacles:
+                nx, ny = node.x, node.y
+                # Check horizontal segment
+                if (x_min < nx + NODE_W and x_max > nx and
+                        trial_y > ny and trial_y < ny + NODE_H):
+                    blocked = True
+                    break
+            if not blocked:
+                return [fx, fy, fx, trial_y, tx, trial_y, tx, ty]
+
+        # Route outside: go far right first, then down, then left
+        far_x = max(fx, tx) + NODE_W + 60
+        return [fx, fy, fx, fy + 20, far_x, fy + 20,
+                far_x, ty - 20, tx, ty - 20, tx, ty]
 
     # ── color helpers ──────────────────────────────────────────
 

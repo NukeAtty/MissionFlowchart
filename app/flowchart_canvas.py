@@ -2,6 +2,7 @@ import os
 import tkinter as tk
 from PIL import Image, ImageTk
 from graph_builder import Graph
+from map_parser import get_event_desc, get_action_desc
 
 ICONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icons')
 
@@ -56,8 +57,9 @@ def _cached_icon(filename: str, size: int) -> ImageTk.PhotoImage:
     return _icon_cache[key]
 
 NODE_W = 250
-NODE_H = 140
+NODE_H = 200
 BANNER_H = 24
+MAX_LIST_ITEMS = 4
 
 
 class FlowchartCanvas:
@@ -111,7 +113,7 @@ class FlowchartCanvas:
 
     def _draw_node(self, node):
         x, y = node.x, node.y
-        w, h = NODE_W, NODE_H
+        w = NODE_W
         trigger = node.trigger
 
         base = self._pick_color(trigger)
@@ -124,6 +126,33 @@ class FlowchartCanvas:
             fill = base
             outline = self._darken(base, 0.4)
             outline_w = 2
+
+        # Build event/action lines
+        evt_lines: list[str] = []
+        for e in trigger.events:
+            desc = get_event_desc(e.event_type)
+            if desc:
+                evt_lines.append(f"{e.event_type} {desc}")
+            else:
+                evt_lines.append(str(e.event_type))
+
+        if len(evt_lines) > MAX_LIST_ITEMS:
+            evt_lines = evt_lines[:MAX_LIST_ITEMS]
+            evt_lines.append(f"+{len(trigger.events) - MAX_LIST_ITEMS} more")
+
+        act_lines: list[str] = []
+        for a in trigger.actions:
+            desc = get_action_desc(a.action_type)
+            if desc:
+                act_lines.append(f"{a.action_type} {desc}")
+            else:
+                act_lines.append(str(a.action_type))
+
+        if len(act_lines) > MAX_LIST_ITEMS:
+            act_lines = act_lines[:MAX_LIST_ITEMS]
+            act_lines.append(f"+{len(trigger.actions) - MAX_LIST_ITEMS} more")
+
+        h = NODE_H
 
         # Drop shadow
         self.canvas.create_rectangle(x + 3, y + 3, x + w + 3, y + h + 3,
@@ -164,9 +193,7 @@ class FlowchartCanvas:
             clr = '#FFFFFF' if val == '1' else '#808080'
             diff_parts.append((label, clr))
 
-        # Fixed-width positioning (8pt bold chars ~7px wide)
         sep_color = '#555555'
-        # Start from right edge
         cur_x = x + w - 10
         for label, clr in reversed(diff_parts):
             self.canvas.create_text(cur_x, y + BANNER_H / 2,
@@ -181,15 +208,44 @@ class FlowchartCanvas:
 
         # Name (single line)
         name = trigger.name if trigger.name else f"#{trigger.id}"
-        self.canvas.create_text(x + w/2, y + BANNER_H + 14, text=name,
+        self.canvas.create_text(x + w/2, y + BANNER_H + 12, text=name,
                                 font=(FONT_FAMILY, 10, 'bold'),
                                 fill=TEXT_LIGHT, anchor=tk.N)
 
         # ID | House
         house_text = trigger.house if trigger.house != '<none>' else '(无)'
-        self.canvas.create_text(x + w/2, y + BANNER_H + 48,
+        self.canvas.create_text(x + w/2, y + BANNER_H + 30,
                                 text=f"ID:{trigger.id} | {house_text}",
                                 font=(FONT_FAMILY, 8), fill=TEXT_COLOR)
+
+        # Events / Actions list
+        list_y = y + BANNER_H + 50
+        list_w = w - 12
+        list_x = x + 6
+        list_h = h - (BANNER_H + 50) - 8
+
+        self.canvas.create_rectangle(list_x, list_y, list_x + list_w, list_y + list_h,
+                                     fill='#2A2A2A', outline='', width=0)
+
+        line_y = list_y + 4
+        self.canvas.create_text(list_x + 8, line_y, text='Events:',
+                                font=(FONT_FAMILY, 8, 'bold'), fill='#999999', anchor=tk.W)
+        line_y += 15
+        for line in evt_lines:
+            text = line[:60] + ('\u2026' if len(line) > 60 else '')
+            self.canvas.create_text(list_x + 12, line_y, text=text,
+                                    font=(FONT_FAMILY, 7), fill='#B0B0B0', anchor=tk.W)
+            line_y += 14
+
+        line_y += 3
+        self.canvas.create_text(list_x + 8, line_y, text='Actions:',
+                                font=(FONT_FAMILY, 8, 'bold'), fill='#999999', anchor=tk.W)
+        line_y += 15
+        for line in act_lines:
+            text = line[:60] + ('\u2026' if len(line) > 60 else '')
+            self.canvas.create_text(list_x + 12, line_y, text=text,
+                                    font=(FONT_FAMILY, 7), fill='#B0B0B0', anchor=tk.W)
+            line_y += 14
 
         # Events / Actions
         evt_types = ','.join(str(e.event_type) for e in trigger.events) if trigger.events else '-'

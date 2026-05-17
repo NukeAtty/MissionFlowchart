@@ -1,6 +1,44 @@
 import configparser
 import io
+import os
 from dataclasses import dataclass, field
+
+_TRIGGERS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'triggers')
+
+
+def _load_descriptions(filename: str, section: str) -> dict[int, str]:
+    path = os.path.join(_TRIGGERS_DIR, filename)
+    if not os.path.exists(path):
+        return {}
+    c = configparser.ConfigParser(interpolation=None)
+    c.optionxform = str
+    c.read(path, encoding='utf-8')
+    result: dict[int, str] = {}
+    if section in c:
+        for key, value in c[section].items():
+            try:
+                result[int(key)] = value.strip()
+            except ValueError:
+                pass
+    return result
+
+
+_event_descriptions: dict[int, str] | None = None
+_action_descriptions: dict[int, str] | None = None
+
+
+def get_event_desc(evt_type: int) -> str:
+    global _event_descriptions
+    if _event_descriptions is None:
+        _event_descriptions = _load_descriptions('events.ini', 'YREvents')
+    return _event_descriptions.get(evt_type, '')
+
+
+def get_action_desc(act_type: int) -> str:
+    global _action_descriptions
+    if _action_descriptions is None:
+        _action_descriptions = _load_descriptions('actions.ini', 'YRActions')
+    return _action_descriptions.get(act_type, '')
 
 
 @dataclass

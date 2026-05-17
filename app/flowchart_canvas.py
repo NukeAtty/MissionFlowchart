@@ -1,5 +1,6 @@
 import tkinter as tk
 from graph_builder import Graph
+from svg_icon import get_icon, PERSISTENCE_ICONS
 
 
 HOUSE_COLORS = {
@@ -43,16 +44,19 @@ class FlowchartCanvas:
 
         self.graph: Graph | None = None
         self.house_color_map: dict[str, str] | None = None
+        self.tag_persistence: dict[str, int] = {}
 
         self.canvas.bind('<ButtonPress-1>', self._on_press)
         self.canvas.bind('<B1-Motion>', self._on_drag)
         self.canvas.bind('<ButtonRelease-1>', self._on_release)
         self.canvas.bind('<MouseWheel>', self._on_mousewheel)
 
-    def render(self, graph: Graph, house_hex_map: dict[str, str] | None = None):
+    def render(self, graph: Graph, house_hex_map: dict[str, str] | None = None,
+               tag_persistence: dict[str, int] | None = None):
         self.canvas.delete('all')
         self.graph = graph
         self.house_color_map = house_hex_map
+        self.tag_persistence = tag_persistence or {}
 
         if not graph.nodes:
             w = self.canvas.winfo_width() or 800
@@ -108,30 +112,42 @@ class FlowchartCanvas:
         self.canvas.create_rectangle(x, y, x + w, y + BANNER_H,
                                      fill=accent, outline='', width=0)
 
-        # Status icon
+        # Left: persistence icon (from Tags)
+        tp = self.tag_persistence.get(trigger.id)
+        if tp is not None and tp in PERSISTENCE_ICONS:
+            try:
+                icon = get_icon(PERSISTENCE_ICONS[tp])
+                icon.draw(self.canvas, x + 14, y + BANNER_H / 2, 16, '#FFFFFF')
+                icon_x = 28
+            except Exception:
+                icon_x = 14
+        else:
+            icon_x = 14
+
+        # Status icon (disabled)
         if trigger.disabled:
-            self.canvas.create_text(x + 12, y + BANNER_H / 2,
+            self.canvas.create_text(x + icon_x, y + BANNER_H / 2,
                                     text='\u274e', font=(FONT_FAMILY, 10),
                                     fill='#FFFFFF', anchor=tk.W)
 
-        # Difficulty: Easy | Medium | Hard (white if on, gray if off)
+        # Right: E | M | H
         diff_parts = []
-        for label, val in [('Easy', trigger.easy), ('Medium', trigger.normal), ('Hard', trigger.hard)]:
-            color = '#FFFFFF' if val == '1' else '#777777'
-            diff_parts.append((label, color))
+        for label, val in [('E', trigger.easy), ('M', trigger.normal), ('H', trigger.hard)]:
+            clr = '#FFFFFF' if val == '1' else '#808080'
+            diff_parts.append((label, clr))
 
-        start_x = x + 36
+        cur_x = x + w - 8
         sep_color = '#555555'
-        for idx, (label, clr) in enumerate(diff_parts):
-            if idx > 0:
-                t_sep = self.canvas.create_text(start_x, y + BANNER_H / 2,
-                                                text='|', font=(FONT_FAMILY, 8),
-                                                fill=sep_color, anchor=tk.W)
-                start_x += (self.canvas.bbox(t_sep)[2] - self.canvas.bbox(t_sep)[0]) + 6
-            t = self.canvas.create_text(start_x, y + BANNER_H / 2,
+        for label, clr in reversed(diff_parts):
+            t = self.canvas.create_text(cur_x, y + BANNER_H / 2,
                                         text=label, font=(FONT_FAMILY, 8, 'bold'),
-                                        fill=clr, anchor=tk.W)
-            start_x += (self.canvas.bbox(t)[2] - self.canvas.bbox(t)[0]) + 6
+                                        fill=clr, anchor=tk.E)
+            cur_x = self.canvas.bbox(t)[0] - 4
+            if label != 'E':
+                self.canvas.create_text(cur_x, y + BANNER_H / 2,
+                                        text='|', font=(FONT_FAMILY, 8),
+                                        fill=sep_color, anchor=tk.E)
+                cur_x -= 8
 
         # Name (up to 2 lines)
         name = trigger.name if trigger.name else f"#{trigger.id}"

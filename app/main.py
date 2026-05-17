@@ -76,7 +76,13 @@ class App:
                     if hex_c:
                         house_hex_map[h] = hex_c
 
-            self.canvas_widget.render(graph, house_hex_map)
+            tag_persistence: dict[str, int] = {}
+            for tid in parser.triggers:
+                p = parser.get_tag_persistence(tid)
+                if p is not None:
+                    tag_persistence[tid] = p
+
+            self.canvas_widget.render(graph, house_hex_map, tag_persistence)
 
             self.root.title(f"RA2/YR 任务流程图 - {os.path.basename(filepath)}  "
                             f"({len(graph.nodes)}个触发器, {len(graph.edges)}条连线)")

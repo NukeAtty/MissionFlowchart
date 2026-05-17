@@ -35,8 +35,9 @@ class Trigger:
 @dataclass
 class Tag:
     id: str
-    trigger_id: str
+    persistence: int
     name: str
+    trigger_id: str
 
 
 class MapParser:
@@ -226,6 +227,22 @@ class MapParser:
         if 'Tags' not in config:
             return
         for tag_id, value in config['Tags'].items():
+            # Format: ID=PERSISTENCE,NAME,TRIGGER_ID
             parts = [p.strip() for p in value.split(',')]
             if len(parts) >= 3:
-                self.tags[tag_id] = Tag(id=tag_id, trigger_id=parts[0], name=parts[2])
+                try:
+                    persistence = int(parts[0])
+                except ValueError:
+                    persistence = 0
+                self.tags[tag_id] = Tag(
+                    id=tag_id,
+                    persistence=persistence,
+                    name=parts[1],
+                    trigger_id=parts[2],
+                )
+
+    def get_tag_persistence(self, trigger_id: str) -> int | None:
+        for tag in self.tags.values():
+            if tag.trigger_id == trigger_id:
+                return tag.persistence
+        return None

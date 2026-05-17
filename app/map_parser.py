@@ -111,6 +111,19 @@ class MapParser:
         self.filepath = filepath
         content, _ = self._read_file(filepath)
 
+        # Preprocess: fix lines that break configparser
+        lines = content.split('\n')
+        cleaned = []
+        for line in lines:
+            stripped = line.strip()
+            if stripped == '=':
+                continue
+            # Content-Type lines
+            if stripped.lower().startswith('content-type:') or stripped.lower().startswith('charset='):
+                continue
+            cleaned.append(line)
+        content = '\n'.join(cleaned)
+
         config = configparser.ConfigParser()
         config.optionxform = str
         config.read_file(io.StringIO(content))
@@ -123,10 +136,10 @@ class MapParser:
         self._link_by_id()
 
     def _read_file(self, filepath: str) -> tuple[str, str]:
-        encodings = ['utf-8', 'gbk', 'latin-1', 'cp1252']
+        encodings = ['utf-8', 'gbk', 'gb18030', 'latin-1', 'cp1252']
         for enc in encodings:
             try:
-                with open(filepath, 'r', encoding=enc) as f:
+                with open(filepath, 'r', encoding=enc, errors='replace') as f:
                     return f.read(), enc
             except (UnicodeDecodeError, UnicodeError):
                 continue

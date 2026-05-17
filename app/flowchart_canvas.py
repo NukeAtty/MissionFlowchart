@@ -226,11 +226,38 @@ class FlowchartCanvas:
 
         mid_y = (fy + ty) / 2
 
-        self.canvas.create_line(fx, fy, fx, mid_y, tx, mid_y, tx, ty,
+        # Check if path passes through any node
+        path = self._route_around_nodes(fx, fy, tx, ty, mid_y, edge.from_id, edge.to_id)
+        self.canvas.create_line(*path,
                                 fill=EDGE_COLOR, width=2,
                                 arrow=tk.LAST, arrowshape=(12, 14, 6),
                                 tags=(f'edge:{edge.from_id}:{edge.to_id}',
                                       f'from:{edge.from_id}'))
+
+    def _route_around_nodes(self, fx, fy, tx, ty, mid_y, from_id, to_id) -> list[float]:
+        """Check if any node obstructs the path and adjust route"""
+        x_min, x_max = min(fx, tx), max(fx, tx)
+        for nid, node in self.graph.nodes.items():
+            if nid == from_id or nid == to_id:
+                continue
+            nx, ny = node.x, node.y
+            # Check horizontal segment (at mid_y)
+            if (x_min < nx + NODE_W and x_max > nx and
+                    mid_y > ny and mid_y < ny + NODE_H):
+                # Obstruction: route close to source
+                mid_y = fy + 40
+                return [fx, fy, fx, mid_y, tx, mid_y, tx, ty]
+            # Check vertical segment from source
+            if (abs(fx - (nx + NODE_W/2)) < NODE_W/2 + 4 and
+                    fy < ny + NODE_H and mid_y > ny):
+                mid_y = fy + 40
+                return [fx, fy, fx, mid_y, tx, mid_y, tx, ty]
+            # Check vertical segment to target
+            if (abs(tx - (nx + NODE_W/2)) < NODE_W/2 + 4 and
+                    ty > ny and mid_y < ny + NODE_H):
+                mid_y = fy + 40
+                return [fx, fy, fx, mid_y, tx, mid_y, tx, ty]
+        return [fx, fy, fx, mid_y, tx, mid_y, tx, ty]
 
     # ── color helpers ──────────────────────────────────────────
 

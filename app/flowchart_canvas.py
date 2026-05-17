@@ -57,9 +57,8 @@ def _cached_icon(filename: str, size: int) -> ImageTk.PhotoImage:
     return _icon_cache[key]
 
 NODE_W = 250
-NODE_H = 200
+NODE_H = 100
 BANNER_H = 24
-MAX_LIST_ITEMS = 4
 
 
 class FlowchartCanvas:
@@ -72,6 +71,8 @@ class FlowchartCanvas:
         self.house_color_map: dict[str, str] | None = None
         self.tag_persistence: dict[str, int] = {}
         self._images: list = []  # keep PhotoImage references alive
+        self._press_x = 0
+        self._press_y = 0
 
         self.canvas.bind('<ButtonPress-1>', self._on_press)
         self.canvas.bind('<B1-Motion>', self._on_drag)
@@ -114,6 +115,7 @@ class FlowchartCanvas:
     def _draw_node(self, node):
         x, y = node.x, node.y
         w = NODE_W
+        h = NODE_H
         trigger = node.trigger
 
         base = self._pick_color(trigger)
@@ -127,45 +129,20 @@ class FlowchartCanvas:
             outline = self._darken(base, 0.4)
             outline_w = 2
 
-        # Build event/action lines
-        evt_lines: list[str] = []
-        for e in trigger.events:
-            desc = get_event_desc(e.event_type)
-            if desc:
-                evt_lines.append(f"{e.event_type} {desc}")
-            else:
-                evt_lines.append(str(e.event_type))
-
-        if len(evt_lines) > MAX_LIST_ITEMS:
-            evt_lines = evt_lines[:MAX_LIST_ITEMS]
-            evt_lines.append(f"+{len(trigger.events) - MAX_LIST_ITEMS} more")
-
-        act_lines: list[str] = []
-        for a in trigger.actions:
-            desc = get_action_desc(a.action_type)
-            if desc:
-                act_lines.append(f"{a.action_type} {desc}")
-            else:
-                act_lines.append(str(a.action_type))
-
-        if len(act_lines) > MAX_LIST_ITEMS:
-            act_lines = act_lines[:MAX_LIST_ITEMS]
-            act_lines.append(f"+{len(trigger.actions) - MAX_LIST_ITEMS} more")
-
-        h = NODE_H
-
         # Drop shadow
         self.canvas.create_rectangle(x + 3, y + 3, x + w + 3, y + h + 3,
                                      fill='#000000', outline='', width=0)
 
-        # Main body
-        self.canvas.create_rectangle(x, y, x + w, y + h,
-                                     fill=fill, outline=outline, width=outline_w)
+        # Main body (tag for click detection)
+        body = self.canvas.create_rectangle(x, y, x + w, y + h,
+                                            fill=fill, outline=outline, width=outline_w)
+        self.canvas.itemconfig(body, tags=('node', trigger.id))
 
         # Banner bar
         accent = self._lighten(base, 0.2)
         self.canvas.create_rectangle(x, y, x + w, y + BANNER_H,
-                                     fill=accent, outline='', width=0)
+                                     fill=accent, outline='', width=0,
+                                     tags=('node', trigger.id))
 
         # Left: persistence icon (from Tags)
         icon_size = BANNER_H - 4
@@ -174,7 +151,8 @@ class FlowchartCanvas:
             img = _cached_icon(PERSISTENCE_ICONS[tp], icon_size)
             self._images.append(img)
             self.canvas.create_image(x + icon_size // 2 + 4, y + BANNER_H / 2,
-                                     image=img, anchor=tk.CENTER)
+                                     image=img, anchor=tk.CENTER,
+                                     tags=('node', trigger.id))
             icon_x = icon_size + 10
         else:
             icon_x = 14
@@ -184,7 +162,8 @@ class FlowchartCanvas:
             dimg = _cached_icon('disabled.png', icon_size)
             self._images.append(dimg)
             self.canvas.create_image(x + icon_x + icon_size // 2, y + BANNER_H / 2,
-                                     image=dimg, anchor=tk.CENTER)
+                                     image=dimg, anchor=tk.CENTER,
+                                     tags=('node', trigger.id))
             icon_x += icon_size + 6
 
         # Right: E | M | H
@@ -198,54 +177,37 @@ class FlowchartCanvas:
         for label, clr in reversed(diff_parts):
             self.canvas.create_text(cur_x, y + BANNER_H / 2,
                                     text=label, font=(FONT_FAMILY, 8, 'bold'),
-                                    fill=clr, anchor=tk.E)
+                                    fill=clr, anchor=tk.E,
+                                    tags=('node', trigger.id))
             cur_x -= 12
             if label != 'E':
                 self.canvas.create_text(cur_x, y + BANNER_H / 2,
                                         text='|', font=(FONT_FAMILY, 8),
-                                        fill=sep_color, anchor=tk.E)
+                                        fill=sep_color, anchor=tk.E,
+                                        tags=('node', trigger.id))
                 cur_x -= 6
 
         # Name (single line)
         name = trigger.name if trigger.name else f"#{trigger.id}"
-        self.canvas.create_text(x + w/2, y + BANNER_H + 12, text=name,
+        self.canvas.create_text(x + w/2, y + BANNER_H + 10, text=name,
                                 font=(FONT_FAMILY, 10, 'bold'),
-                                fill=TEXT_LIGHT, anchor=tk.N)
+                                fill=TEXT_LIGHT, anchor=tk.N,
+                                tags=('node', trigger.id))
 
         # ID | House
         house_text = trigger.house if trigger.house != '<none>' else '(无)'
         self.canvas.create_text(x + w/2, y + BANNER_H + 30,
                                 text=f"ID:{trigger.id} | {house_text}",
-                                font=(FONT_FAMILY, 8), fill=TEXT_COLOR)
+                                font=(FONT_FAMILY, 8), fill=TEXT_COLOR,
+                                tags=('node', trigger.id))
 
-        # Events / Actions list
-        list_y = y + BANNER_H + 50
-        list_w = w - 12
-        list_x = x + 6
-        list_h = h - (BANNER_H + 50) - 8
-
-        self.canvas.create_rectangle(list_x, list_y, list_x + list_w, list_y + list_h,
-                                     fill='#2A2A2A', outline='', width=0)
-
-        line_y = list_y + 4
-        self.canvas.create_text(list_x + 8, line_y, text='Events:',
-                                font=(FONT_FAMILY, 8, 'bold'), fill='#999999', anchor=tk.W)
-        line_y += 15
-        for line in evt_lines:
-            text = line[:60] + ('\u2026' if len(line) > 60 else '')
-            self.canvas.create_text(list_x + 12, line_y, text=text,
-                                    font=(FONT_FAMILY, 7), fill='#B0B0B0', anchor=tk.W)
-            line_y += 14
-
-        line_y += 3
-        self.canvas.create_text(list_x + 8, line_y, text='Actions:',
-                                font=(FONT_FAMILY, 8, 'bold'), fill='#999999', anchor=tk.W)
-        line_y += 15
-        for line in act_lines:
-            text = line[:60] + ('\u2026' if len(line) > 60 else '')
-            self.canvas.create_text(list_x + 12, line_y, text=text,
-                                    font=(FONT_FAMILY, 7), fill='#B0B0B0', anchor=tk.W)
-            line_y += 14
+        # E: / A: counts
+        ec = len(trigger.events)
+        ac = len(trigger.actions)
+        self.canvas.create_text(x + w/2, y + BANNER_H + 52,
+                                text=f"E:{ec}   A:{ac}",
+                                font=(FONT_FAMILY, 8, 'bold'), fill=TEXT_COLOR,
+                                tags=('node', trigger.id))
 
         # Events / Actions
         evt_types = ','.join(str(e.event_type) for e in trigger.events) if trigger.events else '-'
@@ -288,6 +250,8 @@ class FlowchartCanvas:
     # ── interaction ────────────────────────────────────────────
 
     def _on_press(self, event):
+        self._press_x = event.x
+        self._press_y = event.y
         self.canvas.scan_mark(event.x, event.y)
         self.canvas.configure(cursor='fleur')
 
@@ -296,6 +260,73 @@ class FlowchartCanvas:
 
     def _on_release(self, event):
         self.canvas.configure(cursor='hand2')
+        dx = abs(event.x - self._press_x)
+        dy = abs(event.y - self._press_y)
+        if dx < 5 and dy < 5:
+            self._on_click(event)
+
+    def _on_click(self, event):
+        # Find node under click
+        cx = self.canvas.canvasx(event.x)
+        cy = self.canvas.canvasy(event.y)
+        overlapping = self.canvas.find_overlapping(cx - 1, cy - 1, cx + 1, cy + 1)
+        for item_id in overlapping:
+            tags = self.canvas.gettags(item_id)
+            if 'node' in tags:
+                # Find trigger ID from tags
+                for tag in tags:
+                    if tag != 'node' and tag in self.graph.nodes:
+                        self._show_node_details(tag)
+                        return
+
+    def _show_node_details(self, trig_id: str):
+        trigger = self.graph.nodes[trig_id].trigger
+        win = tk.Toplevel(self.canvas)
+        win.title(f"触发详情 - {trigger.name}")
+        win.geometry("500x450")
+        win.configure(bg=CANVAS_BG)
+        win.transient(self.canvas.winfo_toplevel())
+
+        text = tk.Text(win, bg=CANVAS_BG, fg=TEXT_LIGHT,
+                       font=(FONT_FAMILY, 9), wrap=tk.WORD,
+                       relief=tk.FLAT, borderwidth=10,
+                       insertbackground=TEXT_LIGHT)
+        text.pack(fill=tk.BOTH, expand=True)
+
+        text.tag_configure('h', font=(FONT_FAMILY, 11, 'bold'), foreground='#FFFFFF')
+        text.tag_configure('h2', font=(FONT_FAMILY, 9, 'bold'), foreground='#AAAAAA')
+        text.tag_configure('item', font=(FONT_FAMILY, 9), foreground='#B0B0B0',
+                           lmargin1=16, lmargin2=16)
+
+        text.insert(tk.END, f"{trigger.name}\n", 'h')
+        text.insert(tk.END, f"ID: {trigger.id}  |  {trigger.house}\n")
+        text.insert(tk.END, f"状态: {'关闭' if trigger.disabled else '开启'}"
+                            f"  E:{trigger.easy} M:{trigger.normal} H:{trigger.hard}"
+                            f"  {' 持久' if trigger.persistence == '1' else ''}\n\n")
+
+        text.insert(tk.END, f"Events ({len(trigger.events)}):\n", 'h2')
+        if trigger.events:
+            for e in trigger.events:
+                desc = get_event_desc(e.event_type)
+                if desc:
+                    text.insert(tk.END, f"  {e.event_type}  {desc}\n", 'item')
+                else:
+                    text.insert(tk.END, f"  {e.event_type}\n", 'item')
+        else:
+            text.insert(tk.END, "  (无)\n", 'item')
+
+        text.insert(tk.END, f"\nActions ({len(trigger.actions)}):\n", 'h2')
+        if trigger.actions:
+            for a in trigger.actions:
+                desc = get_action_desc(a.action_type)
+                if desc:
+                    text.insert(tk.END, f"  {a.action_type}  {desc}\n", 'item')
+                else:
+                    text.insert(tk.END, f"  {a.action_type}\n", 'item')
+        else:
+            text.insert(tk.END, "  (无)\n", 'item')
+
+        text.configure(state=tk.DISABLED)
 
     def _on_mousewheel(self, event):
         delta = int(-1 * (event.delta / 120)) * 3

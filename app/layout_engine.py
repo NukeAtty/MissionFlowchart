@@ -4,7 +4,7 @@ from graph_builder import Graph
 
 class LayoutEngine:
     NODE_W = 250
-    NODE_H = 200
+    NODE_H = 100
     V_GAP = 180
     H_GAP = 30
     MARGIN = 40

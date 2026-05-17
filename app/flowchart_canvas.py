@@ -201,21 +201,6 @@ class FlowchartCanvas:
                                 font=(FONT_FAMILY, 8), fill=TEXT_COLOR,
                                 tags=('node', trigger.id))
 
-        # Events: N | Actions: N
-        ec = len(trigger.events)
-        ac = len(trigger.actions)
-        self.canvas.create_text(x + w/2, y + BANNER_H + 52,
-                                text=f"Events: {ec} | Actions: {ac}",
-                                font=(FONT_FAMILY, 8, 'bold'), fill=TEXT_COLOR,
-                                tags=('node', trigger.id))
-
-        # Events / Actions
-        evt_types = ','.join(str(e.event_type) for e in trigger.events) if trigger.events else '-'
-        act_types = ','.join(str(a.action_type) for a in trigger.actions) if trigger.actions else '-'
-        self.canvas.create_text(x + w/2, y + BANNER_H + 68,
-                                text=f"E:{evt_types}    A:{act_types}",
-                                font=(FONT_FAMILY, 8), fill=TEXT_COLOR)
-
     def _draw_edge(self, edge):
         from_node = self.graph.nodes.get(edge.from_id)
         to_node = self.graph.nodes.get(edge.to_id)

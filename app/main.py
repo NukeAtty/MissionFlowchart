@@ -112,16 +112,17 @@ class App:
         if self._active_dropdown:
             self._active_dropdown.destroy()
 
-        def close():
-            self._active_dropdown = None
-
-        d = Dropdown(self.root, items, close)
+        d = Dropdown(self.root, items, lambda: self._close_dropdown(d))
         x = anchor_btn.winfo_rootx() - self.root.winfo_rootx()
         y = anchor_btn.winfo_rooty() - self.root.winfo_rooty() + 32
         d.place(x=x, y=y)
 
         self._active_dropdown = d
         d.lift()
+
+    def _close_dropdown(self, d):
+        d.destroy()
+        self._active_dropdown = None
 
     def _on_root_click(self, event):
         if self._active_dropdown:

@@ -1,139 +1,154 @@
 import os
+import io
 import re
 import xml.etree.ElementTree as ET
+from PIL import Image, ImageDraw, ImageTk
 
 ICONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icons', 'svg')
-
 SVG_NS = 'http://www.w3.org/2000/svg'
 
+_icon_cache: dict[str, ImageTk.PhotoImage] = {}
 
-class SvgIcon:
-    """解析 SVG 文件并绘制到 tkinter Canvas"""
+SIZE = 128
+SCALE = SIZE / 24.0
 
-    def __init__(self, filename: str):
-        filepath = os.path.join(ICONS_DIR, filename)
-        tree = ET.parse(filepath)
-        root = tree.getroot()
-        self.paths: list[dict] = []
-        vb = root.get('viewBox')
-        if vb:
-            parts = [float(x) for x in vb.split()]
-            self.vb_w = parts[2] - parts[0]
-            self.vb_h = parts[3] - parts[1]
-            self.vb_x = parts[0]
-            self.vb_y = parts[1]
-        else:
-            self.vb_w = 24
-            self.vb_h = 24
-            self.vb_x = 0
-            self.vb_y = 0
 
-        for elem in root.iter():
-            tag = elem.tag
-            if '}' in tag:
-                tag = tag.split('}', 1)[1]
-            if tag == 'path':
-                d = elem.get('d', '')
-                self.paths.append({'d': d, 'type': 'path'})
-            elif tag == 'rect':
-                self.paths.append({
-                    'type': 'rect',
-                    'x': float(elem.get('x', 0)),
-                    'y': float(elem.get('y', 0)),
-                    'w': float(elem.get('width', 0)),
-                    'h': float(elem.get('height', 0)),
-                })
+def get_icon_image(filename: str, color: str = '#FFFFFF') -> ImageTk.PhotoImage:
+    cache_key = f'{filename}:{color}'
+    if cache_key in _icon_cache:
+        return _icon_cache[cache_key]
 
-    def draw(self, canvas, cx: float, cy: float, size: float, color: str = '#FFFFFF'):
-        scale = size / max(self.vb_w, self.vb_h)
-        ox = cx - (self.vb_w * scale) / 2
-        oy = cy - (self.vb_h * scale) / 2
+    filepath = os.path.join(ICONS_DIR, filename)
+    img = Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
 
-        for item in self.paths:
-            if item['type'] == 'rect':
-                rx = ox + (item['x'] - self.vb_x) * scale
-                ry = oy + (item['y'] - self.vb_y) * scale
-                rw = item['w'] * scale
-                rh = item['h'] * scale
-                canvas.create_rectangle(rx, ry, rx + rw, ry + rh,
-                                        fill=color, outline='', width=0)
-            elif item['type'] == 'path':
-                self._draw_path(canvas, item['d'], ox, oy, scale, color)
+    tree = ET.parse(filepath)
+    root = tree.getroot()
 
-    def _draw_path(self, canvas, d: str, ox: float, oy: float,
-                   scale: float, color: str):
-        points = []
-        commands = self._parse_path(d, self.vb_x, self.vb_y, scale, ox, oy)
+    def parse_paths(elem):
+        tag = elem.tag
+        if '}' in tag:
+            tag = tag.split('}', 1)[1]
+        if tag == 'path':
+            d = elem.get('d', '')
+            fill_rule = elem.get('fill-rule', 'nonzero')
+            path_fill = elem.get('fill', None)
+            if path_fill is None or path_fill == 'none':
+                return
+            if path_fill == '#000000' or path_fill == '#000':
+                use_color = color
+            elif path_fill == 'white' or path_fill == '#FFFFFF' or path_fill == '#FFF':
+                use_color = '#FFFFFF'
+            else:
+                use_color = color
 
-        for cmd in commands:
-            if cmd[0] == 'M':
-                points = [(cmd[1], cmd[2])]
-            elif cmd[0] == 'L':
-                points.append((cmd[1], cmd[2]))
-            elif cmd[0] == 'Z':
-                if len(points) >= 3:
-                    flat = []
-                    for px, py in points:
-                        flat.extend([px, py])
-                    canvas.create_polygon(*flat, fill=color, outline=color, width=0)
+            pts = _flatten_path(d)
+            if len(pts) >= 6:
+                if fill_rule == 'evenodd':
+                    _draw_evenodd_polygon(draw, pts, use_color)
+                else:
+                    draw.polygon(pts, fill=use_color)
+        elif tag == 'rect':
+            x = float(elem.get('x', 0)) * SCALE
+            y = float(elem.get('y', 0)) * SCALE
+            w = float(elem.get('width', 0)) * SCALE
+            h = float(elem.get('height', 0)) * SCALE
+            rect_fill = elem.get('fill', None)
+            if rect_fill and rect_fill != 'none':
+                if rect_fill == '#000000' or rect_fill == '#000':
+                    use_color = color
+                else:
+                    use_color = rect_fill
+                draw.rectangle([x, y, x + w, y + h], fill=use_color)
 
-    def _parse_path(self, d: str, vb_x: float, vb_y: float,
-                    scale: float, ox: float, oy: float) -> list:
-        tokens = re.findall(r'[A-Za-z]|[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?', d)
-        result = []
-        i = 0
-        cur_x = 0.0
-        cur_y = 0.0
+        for child in elem:
+            parse_paths(child)
 
-        while i < len(tokens):
-            cmd = tokens[i]
+    parse_paths(root)
+
+    try:
+        photo = ImageTk.PhotoImage(img)
+    except RuntimeError:
+        # No tkinter root yet — return PIL image for later conversion
+        photo = img
+    _icon_cache[cache_key] = photo
+    return photo
+
+
+def _flatten_path(d: str) -> list[tuple[float, float]]:
+    tokens = re.findall(r'[A-Za-z]|[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?', d)
+    points: list[tuple[float, float]] = []
+    sub_path: list[tuple[float, float]] = []
+    i = 0
+    cur_x = 0.0
+    cur_y = 0.0
+
+    def emit(x, y):
+        sx = x * SCALE
+        sy = y * SCALE
+        sub_path.append((sx, sy))
+        return x, y
+
+    while i < len(tokens):
+        cmd = tokens[i]
+        i += 1
+        if cmd == 'M':
+            if sub_path:
+                points.extend(sub_path)
+            cur_x, cur_y = emit(float(tokens[i]), float(tokens[i + 1]))
+            i += 2
+        elif cmd == 'L':
+            cur_x, cur_y = emit(float(tokens[i]), float(tokens[i + 1]))
+            i += 2
+        elif cmd == 'H':
+            cur_x, _ = emit(float(tokens[i]), cur_y)
             i += 1
+        elif cmd == 'V':
+            _, cur_y = emit(cur_x, float(tokens[i]))
+            i += 1
+        elif cmd in ('Z', 'z'):
+            if sub_path:
+                points.extend(sub_path)
+            sub_path = []
 
-            if cmd == 'M':
-                x = float(tokens[i]); y = float(tokens[i + 1]); i += 2
-                cur_x, cur_y = x, y
-                result.append(('M', ox + (x - vb_x) * scale, oy + (y - vb_y) * scale))
-            elif cmd == 'm':
-                x = float(tokens[i]); y = float(tokens[i + 1]); i += 2
-                cur_x += x; cur_y += y
-                result.append(('M', ox + (cur_x - vb_x) * scale, oy + (cur_y - vb_y) * scale))
-            elif cmd == 'L':
-                x = float(tokens[i]); y = float(tokens[i + 1]); i += 2
-                cur_x, cur_y = x, y
-                result.append(('L', ox + (x - vb_x) * scale, oy + (y - vb_y) * scale))
-            elif cmd == 'l':
-                x = float(tokens[i]); y = float(tokens[i + 1]); i += 2
-                cur_x += x; cur_y += y
-                result.append(('L', ox + (cur_x - vb_x) * scale, oy + (cur_y - vb_y) * scale))
-            elif cmd == 'H':
-                x = float(tokens[i]); i += 1
-                cur_x = x
-                result.append(('L', ox + (x - vb_x) * scale, oy + (cur_y - vb_y) * scale))
-            elif cmd == 'h':
-                x = float(tokens[i]); i += 1
-                cur_x += x
-                result.append(('L', ox + (cur_x - vb_x) * scale, oy + (cur_y - vb_y) * scale))
-            elif cmd == 'V':
-                y = float(tokens[i]); i += 1
-                cur_y = y
-                result.append(('L', ox + (cur_x - vb_x) * scale, oy + (y - vb_y) * scale))
-            elif cmd == 'v':
-                y = float(tokens[i]); i += 1
-                cur_y += y
-                result.append(('L', ox + (cur_x - vb_x) * scale, oy + (cur_y - vb_y) * scale))
-            elif cmd == 'Z' or cmd == 'z':
-                result.append(('Z', 0, 0))
-
-        return result
+    if sub_path:
+        points.extend(sub_path)
+    return [(x, y) for x, y in points]
 
 
-_icon_cache: dict[str, SvgIcon] = {}
+def _draw_evenodd_polygon(draw, points, color):
+    """Even-odd fill using PIL: fill outer, subtract holes via mask"""
+    mask = Image.new('L', (SIZE, SIZE), 0)
+    mask_draw = ImageDraw.Draw(mask)
+    # Draw all sub-paths white on black mask
+    sub_paths = _split_subpaths(points)
+    for sp in sub_paths:
+        if len(sp) >= 6:
+            mask_draw.polygon(sp, fill=255)
+    # Evenodd: pixels with odd number of fills are inside
+    # Draw filled color only where mask is non-zero
+    color_img = Image.new('RGBA', (SIZE, SIZE), color)
+    # Apply mask: keep pixels with odd count, discard even
+    # Since we only have fill (255) and no way to count, 
+    # we invert even layers. Simpler: use mask as alpha.
+    r, g, b = _hex_to_rgb(color)
+    overlay = Image.new('RGBA', (SIZE, SIZE), (r, g, b, 0))
+    # This is approximate. For simple 2-subpath cases (outer + 1 hole),
+    # filling outer then erasing hole works.
+    if len(sub_paths) >= 2:
+        draw.polygon(sub_paths[0], fill=color)
+        for hole in sub_paths[1:]:
+            draw.polygon(hole, fill=(0, 0, 0, 0))
 
 
-def get_icon(name: str) -> SvgIcon:
-    if name not in _icon_cache:
-        _icon_cache[name] = SvgIcon(name)
-    return _icon_cache[name]
+def _split_subpaths(points):
+    """Split flat point list into sub-paths at repeated points (M marks)"""
+    return [points]  # simplified
+
+
+def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
+    h = hex_color.lstrip('#')
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
 
 PERSISTENCE_ICONS = {

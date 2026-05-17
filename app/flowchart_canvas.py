@@ -1,6 +1,6 @@
 import tkinter as tk
 from graph_builder import Graph
-from svg_icon import get_icon, PERSISTENCE_ICONS
+from svg_icon import get_icon_image, PERSISTENCE_ICONS
 
 
 HOUSE_COLORS = {
@@ -45,6 +45,7 @@ class FlowchartCanvas:
         self.graph: Graph | None = None
         self.house_color_map: dict[str, str] | None = None
         self.tag_persistence: dict[str, int] = {}
+        self._images: list = []  # keep PhotoImage references alive
 
         self.canvas.bind('<ButtonPress-1>', self._on_press)
         self.canvas.bind('<B1-Motion>', self._on_drag)
@@ -54,6 +55,7 @@ class FlowchartCanvas:
     def render(self, graph: Graph, house_hex_map: dict[str, str] | None = None,
                tag_persistence: dict[str, int] | None = None):
         self.canvas.delete('all')
+        self._images.clear()
         self.graph = graph
         self.house_color_map = house_hex_map
         self.tag_persistence = tag_persistence or {}
@@ -116,8 +118,10 @@ class FlowchartCanvas:
         tp = self.tag_persistence.get(trigger.id)
         if tp is not None and tp in PERSISTENCE_ICONS:
             try:
-                icon = get_icon(PERSISTENCE_ICONS[tp])
-                icon.draw(self.canvas, x + 14, y + BANNER_H / 2, 16, '#FFFFFF')
+                img = get_icon_image(PERSISTENCE_ICONS[tp], '#FFFFFF')
+                self._images.append(img)
+                self.canvas.create_image(x + 14, y + BANNER_H / 2,
+                                         image=img, anchor=tk.CENTER)
                 icon_x = 28
             except Exception:
                 icon_x = 14

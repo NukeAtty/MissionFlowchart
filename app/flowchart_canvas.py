@@ -201,11 +201,11 @@ class FlowchartCanvas:
                                 font=(FONT_FAMILY, 8), fill=TEXT_COLOR,
                                 tags=('node', trigger.id))
 
-        # E: / A: counts
+        # Events: N | Actions: N
         ec = len(trigger.events)
         ac = len(trigger.actions)
         self.canvas.create_text(x + w/2, y + BANNER_H + 52,
-                                text=f"E:{ec}   A:{ac}",
+                                text=f"Events: {ec} | Actions: {ac}",
                                 font=(FONT_FAMILY, 8, 'bold'), fill=TEXT_COLOR,
                                 tags=('node', trigger.id))
 
@@ -281,52 +281,109 @@ class FlowchartCanvas:
 
     def _show_node_details(self, trig_id: str):
         trigger = self.graph.nodes[trig_id].trigger
-        win = tk.Toplevel(self.canvas)
-        win.title(f"触发详情 - {trigger.name}")
-        win.geometry("500x450")
-        win.configure(bg=CANVAS_BG)
-        win.transient(self.canvas.winfo_toplevel())
+        border_color = self._pick_color(trigger)
 
-        text = tk.Text(win, bg=CANVAS_BG, fg=TEXT_LIGHT,
-                       font=(FONT_FAMILY, 9), wrap=tk.WORD,
-                       relief=tk.FLAT, borderwidth=10,
-                       insertbackground=TEXT_LIGHT)
-        text.pack(fill=tk.BOTH, expand=True)
+        # Canvas dimensions
+        cw = self.canvas.winfo_width()
+        ch = self.canvas.winfo_height()
+        if cw < 100:
+            cw = 800
+            ch = 600
 
-        text.tag_configure('h', font=(FONT_FAMILY, 11, 'bold'), foreground='#FFFFFF')
-        text.tag_configure('h2', font=(FONT_FAMILY, 9, 'bold'), foreground='#AAAAAA')
-        text.tag_configure('item', font=(FONT_FAMILY, 9), foreground='#B0B0B0',
-                           lmargin1=16, lmargin2=16)
+        # Overlay: semi-transparent dark background (stipple for frosted effect)
+        overlay = self.canvas.create_rectangle(
+            self.canvas.canvasx(0), self.canvas.canvasy(0),
+            self.canvas.canvasx(cw), self.canvas.canvasy(ch),
+            fill='#111111', stipple='gray50', outline='', width=0,
+            tags=('popup',))
 
-        text.insert(tk.END, f"{trigger.name}\n", 'h')
-        text.insert(tk.END, f"ID: {trigger.id}  |  {trigger.house}\n")
-        text.insert(tk.END, f"状态: {'关闭' if trigger.disabled else '开启'}"
-                            f"  E:{trigger.easy} M:{trigger.normal} H:{trigger.hard}"
-                            f"  {' 持久' if trigger.persistence == '1' else ''}\n\n")
+        # Detail panel
+        pw, ph = 460, 400
+        px = (cw - pw) / 2
+        py = (ch - ph) / 2
+        px = max(20, px)
+        py = max(20, py)
 
-        text.insert(tk.END, f"Events ({len(trigger.events)}):\n", 'h2')
+        self.canvas.create_rectangle(px, py, px + pw, py + ph,
+                                     fill='#252525', outline=border_color, width=3,
+                                     tags=('popup',))
+
+        # Header
+        self.canvas.create_text(px + 16, py + 18, text=trigger.name,
+                                font=(FONT_FAMILY, 12, 'bold'), fill='#FFFFFF',
+                                anchor=tk.W, tags=('popup',))
+
+        status = '关闭' if trigger.disabled else '开启'
+        self.canvas.create_text(px + pw - 16, py + 18,
+                                text=f"ID: {trigger.id} | {trigger.house} | {status}",
+                                font=(FONT_FAMILY, 8), fill='#888888',
+                                anchor=tk.E, tags=('popup',))
+
+        # Divider
+        self.canvas.create_line(px + 12, py + 38, px + pw - 12, py + 38,
+                                fill='#444444', width=1, tags=('popup',))
+
+        # Events
+        ty = py + 50
+        self.canvas.create_text(px + 16, ty, text=f"Events ({len(trigger.events)})",
+                                font=(FONT_FAMILY, 9, 'bold'), fill='#AAAAAA',
+                                anchor=tk.W, tags=('popup',))
+        ty += 22
         if trigger.events:
             for e in trigger.events:
                 desc = get_event_desc(e.event_type)
-                if desc:
-                    text.insert(tk.END, f"  {e.event_type}  {desc}\n", 'item')
-                else:
-                    text.insert(tk.END, f"  {e.event_type}\n", 'item')
+                line = f"{e.event_type}  {desc}" if desc else str(e.event_type)
+                line = line[:75] + ('…' if len(line) > 75 else '')
+                self.canvas.create_text(px + 24, ty, text=line,
+                                        font=(FONT_FAMILY, 8), fill='#B0B0B0',
+                                        anchor=tk.W, tags=('popup',))
+                ty += 17
+                if ty > py + ph - 100:
+                    self.canvas.create_text(px + 24, ty, text='…',
+                                            font=(FONT_FAMILY, 8), fill='#666666',
+                                            anchor=tk.W, tags=('popup',))
+                    break
         else:
-            text.insert(tk.END, "  (无)\n", 'item')
+            self.canvas.create_text(px + 24, ty, text='(无)',
+                                    font=(FONT_FAMILY, 8), fill='#666666',
+                                    anchor=tk.W, tags=('popup',))
+            ty += 17
 
-        text.insert(tk.END, f"\nActions ({len(trigger.actions)}):\n", 'h2')
+        # Divider
+        ty += 6
+        self.canvas.create_line(px + 12, ty, px + pw - 12, ty,
+                                fill='#444444', width=1, tags=('popup',))
+        ty += 10
+
+        # Actions
+        self.canvas.create_text(px + 16, ty, text=f"Actions ({len(trigger.actions)})",
+                                font=(FONT_FAMILY, 9, 'bold'), fill='#AAAAAA',
+                                anchor=tk.W, tags=('popup',))
+        ty += 22
         if trigger.actions:
             for a in trigger.actions:
                 desc = get_action_desc(a.action_type)
-                if desc:
-                    text.insert(tk.END, f"  {a.action_type}  {desc}\n", 'item')
-                else:
-                    text.insert(tk.END, f"  {a.action_type}\n", 'item')
+                line = f"{a.action_type}  {desc}" if desc else str(a.action_type)
+                line = line[:75] + ('…' if len(line) > 75 else '')
+                self.canvas.create_text(px + 24, ty, text=line,
+                                        font=(FONT_FAMILY, 8), fill='#B0B0B0',
+                                        anchor=tk.W, tags=('popup',))
+                ty += 17
         else:
-            text.insert(tk.END, "  (无)\n", 'item')
+            self.canvas.create_text(px + 24, ty, text='(无)',
+                                    font=(FONT_FAMILY, 8), fill='#666666',
+                                    anchor=tk.W, tags=('popup',))
 
-        text.configure(state=tk.DISABLED)
+        # Close hint
+        self.canvas.create_text(px + pw / 2, py + ph - 14, text='点击任意位置关闭',
+                                font=(FONT_FAMILY, 7), fill='#555555',
+                                anchor=tk.CENTER, tags=('popup',))
+
+        # Click anywhere to dismiss
+        self.canvas.tag_bind('popup', '<ButtonPress-1>', self._dismiss_popup)
+
+    def _dismiss_popup(self, event=None):
+        self.canvas.delete('popup')
 
     def _on_mousewheel(self, event):
         delta = int(-1 * (event.delta / 120)) * 3

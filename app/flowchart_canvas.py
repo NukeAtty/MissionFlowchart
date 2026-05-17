@@ -23,13 +23,16 @@ HOUSE_COLORS = {
 }
 
 EDGE_COLOR = '#4CAF50'
+EDGE_COLOR_DIM = '#2E7D32'
 EDGE_LABEL = '开启'
 
 CANVAS_BG = '#1E1E1E'
-TEXT_COLOR = '#E0E0E0'
+TEXT_COLOR = '#D0D0D0'
 TEXT_LIGHT = '#FFFFFF'
-OUTLINE_COLOR = '#555555'
-OUTLINE_DISABLED = '#444444'
+
+NODE_W = 190
+NODE_H = 84
+RADIUS = 10
 
 
 class FlowchartCanvas:
@@ -58,8 +61,8 @@ class FlowchartCanvas:
                                     font=('Microsoft YaHei', 16), fill='#888')
             return
 
-        max_x = max(n.x for n in graph.nodes.values()) + 190 + 60
-        max_y = max(n.y for n in graph.nodes.values()) + 84 + 60
+        max_x = max(n.x for n in graph.nodes.values()) + NODE_W + 60
+        max_y = max(n.y for n in graph.nodes.values()) + NODE_H + 60
         self.canvas.configure(scrollregion=(0, 0, max_x, max_y))
 
         for edge in graph.edges:
@@ -68,51 +71,68 @@ class FlowchartCanvas:
         for nid, node in graph.nodes.items():
             self._draw_node(node)
 
-    def _draw_node(self, node):
-        x, y = node.x, node.y
-        w, h = 190, 84
-        trigger = node.trigger
-
-        color = '#4A4A4A'
+    def _pick_color(self, trigger):
+        color = None
         if self.house_color_map:
             color = self.house_color_map.get(trigger.house)
         if not color:
             color = HOUSE_COLORS.get(trigger.house, '#4A4A4A')
+        return color
 
-        outline_style = OUTLINE_DISABLED if trigger.disabled else OUTLINE_COLOR
-        fill_color = self._mix_dark(color) if trigger.disabled else color
+    def _draw_node(self, node):
+        x, y = node.x, node.y
+        w, h = NODE_W, NODE_H
+        trigger = node.trigger
 
-        self.canvas.create_rectangle(x, y, x + w, y + h,
-                                     fill=fill_color, outline=outline_style, width=2)
+        base = self._pick_color(trigger)
 
-        text_color = TEXT_LIGHT
+        if trigger.disabled:
+            fill = self._darken(base, 0.25)
+            outline = self._darken(base, 0.5)
+            outline_w = 1
+        else:
+            fill = base
+            outline = self._darken(base, 0.4)
+            outline_w = 2
+
+        # Drop shadow
+        self._rounded_rect(x + 3, y + 3, w, h, RADIUS,
+                           fill='#000000', outline='')
+
+        # Main body
+        self._rounded_rect(x, y, w, h, RADIUS,
+                           fill=fill, outline=outline, outline_width=outline_w)
+
+        # Top accent bar
+        accent = self._lighten(base, 0.2)
+        self._rounded_rect_top(x, y, w, 14, RADIUS, fill=accent, outline='')
 
         name = trigger.name if trigger.name else f"#{trigger.id}"
         if trigger.disabled:
             name = f"[关] {name}"
-        self.canvas.create_text(x + w/2, y + 14, text=name,
-                                font=('Microsoft YaHei', 10, 'bold'), fill=text_color,
-                                width=w - 10)
+
+        self.canvas.create_text(x + w/2, y + 20, text=name,
+                                font=('Microsoft YaHei', 10, 'bold'),
+                                fill=TEXT_LIGHT, width=w - 16)
 
         house_text = trigger.house if trigger.house != '<none>' else '(无)'
-        self.canvas.create_text(x + w/2, y + 34, text=f"ID:{trigger.id} | {house_text}",
+        self.canvas.create_text(x + w/2, y + 40,
+                                text=f"ID:{trigger.id} | {house_text}",
                                 font=('Consolas', 8), fill=TEXT_COLOR)
 
         evt_types = ','.join(str(e.event_type) for e in trigger.events) if trigger.events else '-'
         act_types = ','.join(str(a.action_type) for a in trigger.actions) if trigger.actions else '-'
-        self.canvas.create_text(x + w/2, y + 54, text=f"E:{evt_types}    A:{act_types}",
+        self.canvas.create_text(x + w/2, y + 56,
+                                text=f"E:{evt_types}    A:{act_types}",
                                 font=('Consolas', 8), fill=TEXT_COLOR)
 
-        diff = f"{'√' if trigger.easy=='1' else '-'}{'√' if trigger.normal=='1' else '-'}{'√' if trigger.hard=='1' else '-'}"
-        self.canvas.create_text(x + w/2, y + 72, text=f"{'重' if trigger.persistence=='1' else ''}    {diff}",
+        diff = (f"{'√' if trigger.easy=='1' else '-'}"
+                f"{'√' if trigger.normal=='1' else '-'}"
+                f"{'√' if trigger.hard=='1' else '-'}")
+        tag = '重' if trigger.persistence == '1' else ''
+        self.canvas.create_text(x + w/2, y + 72,
+                                text=f"{tag}    {diff}",
                                 font=('Consolas', 7), fill=TEXT_COLOR)
-
-    def _mix_dark(self, hex_color: str) -> str:
-        r, g, b = int(hex_color[1:3], 16), int(hex_color[3:5], 16), int(hex_color[5:7], 16)
-        r = int(r * 0.45)
-        g = int(g * 0.45)
-        b = int(b * 0.45)
-        return f'#{r:02x}{g:02x}{b:02x}'
 
     def _draw_edge(self, edge):
         from_node = self.graph.nodes.get(edge.from_id)
@@ -120,23 +140,102 @@ class FlowchartCanvas:
         if not from_node or not to_node:
             return
 
-        w = 190
-        h = 84
-
-        fx = from_node.x + w / 2
-        fy = from_node.y + h
-        tx = to_node.x + w / 2
+        fx = from_node.x + NODE_W / 2
+        fy = from_node.y + NODE_H
+        tx = to_node.x + NODE_W / 2
         ty = to_node.y
 
-        self.canvas.create_line(fx, fy, tx, ty, fill=EDGE_COLOR, width=2,
-                                arrow=tk.LAST, arrowshape=(10, 12, 5),
-                                smooth=True, splinesteps=24)
+        dy = abs(ty - fy)
+        cp_offset = max(40, dy * 0.3)
+
+        points = [
+            fx, fy,
+            fx, fy + cp_offset,
+            tx, ty - cp_offset,
+            tx, ty,
+        ]
+
+        self.canvas.create_line(*points, fill=EDGE_COLOR_DIM, width=4,
+                                smooth=True, splinesteps=36)
+        self.canvas.create_line(*points, fill=EDGE_COLOR, width=2,
+                                smooth=True, splinesteps=36,
+                                arrow=tk.LAST, arrowshape=(12, 14, 6))
 
         mid_x = (fx + tx) / 2
         mid_y = (fy + ty) / 2
-        self.canvas.create_text(mid_x + 10, mid_y - 4, text=EDGE_LABEL,
+        self.canvas.create_text(mid_x + 16, mid_y - 6, text=EDGE_LABEL,
                                 font=('Microsoft YaHei', 7), fill=EDGE_COLOR,
                                 anchor=tk.W)
+
+    # ── rounded rectangle helpers ──────────────────────────────
+
+    def _rounded_rect(self, x, y, w, h, r, fill='', outline='', outline_width=1):
+        items = []
+        items.append(self.canvas.create_arc(
+            x, y, x + 2*r, y + 2*r, start=90, extent=90,
+            fill=fill, outline='', width=0))
+        items.append(self.canvas.create_arc(
+            x + w - 2*r, y, x + w, y + 2*r, start=0, extent=90,
+            fill=fill, outline='', width=0))
+        items.append(self.canvas.create_arc(
+            x, y + h - 2*r, x + 2*r, y + h, start=180, extent=90,
+            fill=fill, outline='', width=0))
+        items.append(self.canvas.create_arc(
+            x + w - 2*r, y + h - 2*r, x + w, y + h, start=270, extent=90,
+            fill=fill, outline='', width=0))
+
+        items.append(self.canvas.create_rectangle(
+            x + r, y, x + w - r, y + h, fill=fill, outline='', width=0))
+        items.append(self.canvas.create_rectangle(
+            x, y + r, x + w, y + h - r, fill=fill, outline='', width=0))
+
+        if outline:
+            items.append(self.canvas.create_arc(
+                x, y, x + 2*r, y + 2*r, start=90, extent=90,
+                style=tk.ARC, outline=outline, width=outline_width))
+            items.append(self.canvas.create_arc(
+                x + w - 2*r, y, x + w, y + 2*r, start=0, extent=90,
+                style=tk.ARC, outline=outline, width=outline_width))
+            items.append(self.canvas.create_arc(
+                x, y + h - 2*r, x + 2*r, y + h, start=180, extent=90,
+                style=tk.ARC, outline=outline, width=outline_width))
+            items.append(self.canvas.create_arc(
+                x + w - 2*r, y + h - 2*r, x + w, y + h, start=270, extent=90,
+                style=tk.ARC, outline=outline, width=outline_width))
+            items.append(self.canvas.create_line(
+                x + r, y, x + w - r, y, fill=outline, width=outline_width))
+            items.append(self.canvas.create_line(
+                x + r, y + h, x + w - r, y + h, fill=outline, width=outline_width))
+            items.append(self.canvas.create_line(
+                x, y + r, x, y + h - r, fill=outline, width=outline_width))
+            items.append(self.canvas.create_line(
+                x + w, y + r, x + w, y + h - r, fill=outline, width=outline_width))
+
+    def _rounded_rect_top(self, x, y, w, h, r, fill='', outline=''):
+        self.canvas.create_arc(x, y, x + 2*r, y + 2*r, start=90, extent=90,
+                               fill=fill, outline='', width=0)
+        self.canvas.create_arc(x + w - 2*r, y, x + w, y + 2*r, start=0, extent=90,
+                               fill=fill, outline='', width=0)
+        self.canvas.create_rectangle(x + r, y, x + w - r, y + h,
+                                     fill=fill, outline='', width=0)
+        self.canvas.create_rectangle(x, y + r, x + w, y + h,
+                                     fill=fill, outline='', width=0)
+
+    # ── color helpers ──────────────────────────────────────────
+
+    def _darken(self, hex_color: str, factor: float) -> str:
+        r, g, b = int(hex_color[1:3], 16), int(hex_color[3:5], 16), int(hex_color[5:7], 16)
+        r, g, b = int(r * factor), int(g * factor), int(b * factor)
+        return f'#{r:02x}{g:02x}{b:02x}'
+
+    def _lighten(self, hex_color: str, factor: float) -> str:
+        r, g, b = int(hex_color[1:3], 16), int(hex_color[3:5], 16), int(hex_color[5:7], 16)
+        r = min(255, int(r + (255 - r) * factor))
+        g = min(255, int(g + (255 - g) * factor))
+        b = min(255, int(b + (255 - b) * factor))
+        return f'#{r:02x}{g:02x}{b:02x}'
+
+    # ── interaction ────────────────────────────────────────────
 
     def _on_press(self, event):
         self.canvas.scan_mark(event.x, event.y)

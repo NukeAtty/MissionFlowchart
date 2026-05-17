@@ -136,26 +136,35 @@ class MapParser:
         self._link_by_id()
 
     def _read_file(self, filepath: str) -> tuple[str, str]:
-        # Try encodings without error replacement first
-        for enc in ['utf-8', 'gbk', 'gb18030', 'latin-1', 'cp1252']:
+        with open(filepath, 'rb') as f:
+            raw = f.read()
+
+        # Try strict decoding
+        for enc in ['utf-8', 'gbk', 'gb18030']:
             try:
-                with open(filepath, 'r', encoding=enc) as f:
-                    content = f.read()
-                # If gbk/gb18030 succeeded without errors, use it
-                return content, enc
-            except (UnicodeDecodeError, UnicodeError):
+                return raw.decode(enc), enc
+            except UnicodeDecodeError:
                 continue
 
-        # Last resort: gbk with error replacement (handles files with binary junk)
+        # Chinese encoding with error replacement (handles binary junk in file)
         try:
-            with open(filepath, 'r', encoding='gbk', errors='replace') as f:
-                return f.read(), 'gbk'
+            content = raw.decode('gbk', errors='replace')
+            # Only use if the important sections look OK
+            if '[Triggers]' in content or '[Events]' in content:
+                return content, 'gbk'
         except Exception:
             pass
 
-        # Absolute fallback
-        with open(filepath, 'r', encoding='latin-1') as f:
-            return f.read(), 'latin-1'
+        # Try gb18030 with replacement
+        try:
+            content = raw.decode('gb18030', errors='replace')
+            if '[Triggers]' in content or '[Events]' in content:
+                return content, 'gb18030'
+        except Exception:
+            pass
+
+        # Fallback to latin-1 (always works)
+        return raw.decode('latin-1'), 'latin-1'
 
     def _parse_events(self, config: configparser.ConfigParser):
         if 'Events' not in config:

@@ -58,7 +58,23 @@ class LayoutEngine:
         for i in range(3):
             self._assign_x(depth_nodes, parents, children, max_depth)
 
+        self._prevent_overlaps()
         self._compute_bounds()
+
+    def _prevent_overlaps(self):
+        for _ in range(3):
+            moved = False
+            nodes = sorted(self.graph.nodes.values(), key=lambda n: (n.y, n.x))
+            for i, a in enumerate(nodes):
+                for j in range(i + 1, len(nodes)):
+                    b = nodes[j]
+                    if b.y >= a.y + self.NODE_H:
+                        break
+                    if abs(b.y - a.y) < self.NODE_H and abs(b.x - a.x) < self.NODE_W:
+                        b.x = a.x + self.NODE_W + self.H_GAP
+                        moved = True
+            if not moved:
+                break
 
     def _assign_x(self, depth_nodes: dict[int, list[str]],
                   parents: dict[str, list[str]],

@@ -75,11 +75,13 @@ class FlowchartCanvas:
         self._press_y = 0
         self._popup_active = False
         self._popup_rect = (0, 0, 0, 0)
+        self._hovered_node: str | None = None
 
         self.canvas.bind('<ButtonPress-1>', self._on_press)
         self.canvas.bind('<B1-Motion>', self._on_drag)
         self.canvas.bind('<ButtonRelease-1>', self._on_release)
         self.canvas.bind('<MouseWheel>', self._on_mousewheel)
+        self.canvas.bind('<Motion>', self._on_motion)
 
     def render(self, graph: Graph, house_hex_map: dict[str, str] | None = None,
                tag_persistence: dict[str, int] | None = None):
@@ -226,7 +228,9 @@ class FlowchartCanvas:
 
         self.canvas.create_line(fx, fy, fx, mid_y, tx, mid_y, tx, ty,
                                 fill=EDGE_COLOR, width=2,
-                                arrow=tk.LAST, arrowshape=(12, 14, 6))
+                                arrow=tk.LAST, arrowshape=(12, 14, 6),
+                                tags=(f'edge:{edge.from_id}:{edge.to_id}',
+                                      f'from:{edge.from_id}'))
 
     # ── color helpers ──────────────────────────────────────────
 
@@ -268,18 +272,23 @@ class FlowchartCanvas:
             self._on_click(event)
 
     def _on_click(self, event):
-        # Find node under click
         cx = self.canvas.canvasx(event.x)
         cy = self.canvas.canvasy(event.y)
         overlapping = self.canvas.find_overlapping(cx - 1, cy - 1, cx + 1, cy + 1)
         for item_id in overlapping:
             tags = self.canvas.gettags(item_id)
             if 'node' in tags:
-                # Find trigger ID from tags
                 for tag in tags:
                     if tag != 'node' and tag in self.graph.nodes:
                         self._show_node_details(tag)
                         return
+
+    def _on_mousewheel(self, event):
+        delta = int(-1 * (event.delta / 120)) * 3
+        if event.state & 0x1:
+            self.canvas.xview_scroll(delta, "units")
+        else:
+            self.canvas.yview_scroll(delta, "units")
 
     def _show_node_details(self, trig_id: str):
         trigger = self.graph.nodes[trig_id].trigger
@@ -399,7 +408,34 @@ class FlowchartCanvas:
             return
         self._dismiss_popup()
 
-    def _on_mousewheel(self, event):
+    def _on_motion(self, event):
+        if self._popup_active:
+            return
+        # Find node under cursor
+        cx = self.canvas.canvasx(event.x)
+        cy = self.canvas.canvasy(event.y)
+        hit = None
+        for nid, node in self.graph.nodes.items():
+            if (node.x <= cx <= node.x + NODE_W and
+                    node.y <= cy <= node.y + NODE_H):
+                hit = nid
+                break
+
+        if hit != self._hovered_node:
+            # Reset previous
+            if self._hovered_node:
+                edges = self.canvas.find_withtag(f'from:{self._hovered_node}')
+                for eid in edges:
+                    self.canvas.itemconfig(eid, fill=EDGE_COLOR, width=2)
+            # Highlight new
+            if hit:
+                edges = self.canvas.find_withtag(f'from:{hit}')
+                # Glow layer (thicker, dimmer)
+                for eid in edges:
+                    self.canvas.tag_raise(eid)
+                for eid in edges:
+                    self.canvas.itemconfig(eid, fill='#FFFFFF', width=3)
+            self._hovered_node = hit
         delta = int(-1 * (event.delta / 120)) * 3
         if event.state & 0x1:
             self.canvas.xview_scroll(delta, "units")

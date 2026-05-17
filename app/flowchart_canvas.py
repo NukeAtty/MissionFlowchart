@@ -283,11 +283,11 @@ class FlowchartCanvas:
             cw = 800
             ch = 600
 
-        # Overlay: semi-transparent dark background (stipple for frosted effect)
-        overlay = self.canvas.create_rectangle(
+        # Overlay: #000000 at ~50% opacity via stipple
+        self.canvas.create_rectangle(
             self.canvas.canvasx(0), self.canvas.canvasy(0),
             self.canvas.canvasx(cw), self.canvas.canvasy(ch),
-            fill='#111111', stipple='gray50', outline='', width=0,
+            fill='#000000', stipple='gray50', outline='', width=0,
             tags=('popup',))
 
         # Detail panel
